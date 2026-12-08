@@ -105,9 +105,9 @@
         if (!a) return;
         const act = a.act;
         if (act === "starcards") { const o = Object.assign({}, App.pref("cards") || {}, { order: "star", unit: "all", art: "" }); App.pref("cards", o); }
-        if (act === "clearm") { if (confirm("清空全部错题？")) { App.S.mistakes = []; App.save(); App.rerender(true); } }
+        if (act === "clearm") App.ask("清空全部错题？", "清空错题本", () => { App.S.mistakes = []; App.save(); App.rerender(true); }, true);
         if (act === "quiz") App.quizSheet();
-        if (act === "reset") { if (confirm("确定重置全部学习进度？此操作不能撤销。")) { App.resetAll(); App.toast("已重置"); App.rerender(true); } }
+        if (act === "reset") App.ask("重置全部学习进度？卡片记录、已读段落、错题和收藏都会清空，不能撤销。", "重置进度", () => { App.resetAll(); App.toast("已重置"); App.rerender(true); }, true);
         if (act === "export") {
           const code = "HZD1:" + btoa(unescape(encodeURIComponent(JSON.stringify(App.S))));
           const done = () => App.toast("进度码已复制，发到另一台设备粘贴即可");

@@ -310,8 +310,9 @@
       const nx = s.fills.findIndex((f, k) => f == null && k > i);
       s.active = nx >= 0 ? nx : s.fills.indexOf(null);
     },
-    submit(s) {
-      if (s.fills.some((f) => f == null) && !confirm("还有空没填，确定提交吗？")) return;
+    submit(s, force) {
+      const left = s.fills.filter((f) => f == null).length;
+      if (left && !force) return App.ask(`还有 ${left} 个空没填，确定提交吗？`, "仍然提交", () => { P5.submit(s, true); App.rerender(true); });
       s.done = true;
       let c = 0;
       s.blanks.forEach((b, i) => {
@@ -474,8 +475,9 @@
             : `<span class="spacer"></span><button class="btn primary" data-act="submit">提交答案</button>`}</div>
         </div>`;
     },
-    submit(s) {
-      if (s.picks.some((p) => p == null) && !confirm("还有题没选，确定提交吗？")) return;
+    submit(s, force) {
+      const left = s.picks.filter((p) => p == null).length;
+      if (left && !force) return App.ask(`还有 ${left} 道题没选，确定提交吗？`, "仍然提交", () => { P6.submit(s, true); App.rerender(true); });
       s.done = true;
       let c = 0;
       s.qs.forEach((q, i) => {
@@ -659,7 +661,7 @@
           }
           if (a === "treset") { clearInterval(timer.h); timer = { left: 30 * 60, run: false, h: 0 }; return re(); }
           if (a === "copy") { const v = ta ? ta.value : ""; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => App.toast("已复制"), () => App.toast("复制失败，请手动选择文字")); return; }
-          if (a === "wclear") { if (confirm("清空这篇草稿？")) { App.S.drafts[s().idx] = ""; App.save(); re(); } return; }
+          if (a === "wclear") { const cur = s(); App.ask("清空这篇草稿？", "清空", () => { App.S.drafts[cur.idx] = ""; App.save(); re(); }, true); return; }
         }
       });
       root.addEventListener("input", (e) => {

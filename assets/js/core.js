@@ -307,6 +307,13 @@
     opt.mount && opt.mount($("#sheet-body"));
     App.sheetOpen = true;
   };
+  // 页内确认框：代替浏览器自带的 confirm（在微信等内置浏览器和嵌入页面里可能被拦截）
+  App.ask = (msg, ok, fn, danger) => {
+    App.openSheet(`<div class="sh-word" id="sheet-title" style="font-family:var(--font-ui);font-size:22px;font-weight:740;line-height:1.35;padding-right:36px">${esc(msg)}</div>
+      <div class="sh-actions"><button class="btn ${danger ? "red" : "primary"}" data-ask-ok>${esc(ok)}</button><button class="btn ghost" data-close-sheet>取消</button></div>`, {
+      mount(r) { r.querySelector("[data-ask-ok]").addEventListener("click", () => { App.closeSheet(); fn(); }); }
+    });
+  };
   App.closeSheet = () => {
     const L = layer();
     if (!L.classList.contains("open")) return;
