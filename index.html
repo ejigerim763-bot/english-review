@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>划重点 — 英语 Quiz 复习</title>
+  <meta name="description" content="Units 5–8 英语 Quiz 复习：抽卡背词、课文逐段精读、按题型训练。">
+  <meta name="theme-color" content="#F2F3F5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0C0F14" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="划重点">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script>
+    // 尽早应用主题，避免闪烁
+    try { var s = JSON.parse(localStorage.getItem('hzd.v1') || '{}'); if (s.theme) document.documentElement.dataset.theme = s.theme; } catch (e) {}
+  </script>
+</head>
+<body>
+  <div class="paper" aria-hidden="true"></div>
+
+  <!-- 液态玻璃折射滤镜（Chromium 生效，其他浏览器退回磨砂玻璃） -->
+  <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="lg-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage result="map" preserveAspectRatio="none" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' x2='1' y1='0' y2='0'%3E%3Cstop offset='0' stop-color='%23f00'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3ClinearGradient id='g' x1='0' x2='0' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%230f0'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='200' height='200' fill='%23000'/%3E%3Crect width='200' height='200' fill='url(%23r)'/%3E%3Crect width='200' height='200' fill='url(%23g)' style='mix-blend-mode:screen'/%3E%3Crect x='22' y='22' width='156' height='156' rx='40' fill='%23808000' filter='url(%23b)'/%3E%3C/svg%3E"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <header class="top">
+    <a class="brand" href="#/" aria-label="划重点 首页"><span class="brand-mark">划重点</span></a>
+    <nav class="pillnav glass refract" aria-label="主导航">
+      <span class="lens" aria-hidden="true"></span>
+      <a href="#/" data-nav="home">首页</a>
+      <a href="#/cards" data-nav="cards">抽卡</a>
+      <a href="#/read" data-nav="read">精读</a>
+      <a href="#/drill" data-nav="drill">题型</a>
+      <a href="#/me" data-nav="me">我的</a>
+    </nav>
+    <button class="countdown glass refract" id="countdown" type="button" aria-label="距离 Quiz 的时间，点按修改日期">
+      <span class="cd-dot" aria-hidden="true"></span>
+      <span class="cd-label">距 Quiz</span>
+      <span class="cd-time" id="cd-time">—</span>
+    </button>
+  </header>
+
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <nav class="tabbar glass refract" aria-label="主导航">
+    <span class="lens" aria-hidden="true"></span>
+    <a href="#/" data-nav="home"><svg viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.6H9.2v5.6H5A1.5 1.5 0 0 1 3.5 19z"/></svg><span>首页</span></a>
+    <a href="#/cards" data-nav="cards"><svg viewBox="0 0 24 24"><rect x="7" y="3.5" width="12.5" height="16" rx="2.6"/><path d="M4.5 7.5v10.2a3 3 0 0 0 3 3h8"/></svg><span>抽卡</span></a>
+    <a href="#/read" data-nav="read"><svg viewBox="0 0 24 24"><path d="M3 5.5h5.5A3.5 3.5 0 0 1 12 9v11a2.8 2.8 0 0 0-2.8-2.8H3zM21 5.5h-5.5A3.5 3.5 0 0 0 12 9v11a2.8 2.8 0 0 1 2.8-2.8H21z"/></svg><span>精读</span></a>
+    <a href="#/drill" data-nav="drill"><svg viewBox="0 0 24 24"><path d="M10 6.5h10M10 12h10M10 17.5h10M3.8 6.6l1.3 1.3 2.4-2.6M3.8 12.1l1.3 1.3 2.4-2.6M3.8 17.6l1.3 1.3 2.4-2.6"/></svg><span>题型</span></a>
+    <a href="#/me" data-nav="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span>我的</span></a>
+  </nav>
+
+  <div class="sheet-layer" id="sheet-layer" aria-hidden="true">
+    <div class="sheet-backdrop" data-close-sheet></div>
+    <section class="sheet glass" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sheet-title">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <button class="icon-btn sheet-close" type="button" data-close-sheet aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="sheet-body" id="sheet-body"></div>
+    </section>
+  </div>
+
+  <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/js/data/articles.js"></script>
+  <script src="assets/js/data/vocab.js"></script>
+  <script src="assets/js/data/study.js"></script>
+  <script src="assets/js/core.js"></script>
+  <script src="assets/js/home.js"></script>
+  <script src="assets/js/cards.js"></script>
+  <script src="assets/js/reader.js"></script>
+  <script src="assets/js/drills.js"></script>
+  <script src="assets/js/me.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
