@@ -68,7 +68,7 @@
     aa: ic("text-aa"), list: ic("list-checks"), hl: ic("highlighter-fill"), info: ic("info"), flag: ic("flag"),
     trophy: ic("trophy"), wave: ic("waveform"), download: ic("download-simple"), upload: ic("upload-simple"),
     bookmark: ic("book-bookmark"), ok: ic("check-circle-fill"), no: ic("x-circle-fill"), bulb: ic("lightbulb"),
-    copy: ic("copy"), sliders: ic("sliders-horizontal"), cards: ic("cards"), sun: ic("sun"), moon: ic("moon"), mute: ic("speaker-slash"), go: ic("arrow-up-right"), back: ic("arrow-left")
+    copy: ic("copy"), sliders: ic("sliders-horizontal"), cards: ic("cards"), sun: ic("sun"), moon: ic("moon"), mute: ic("speaker-slash"), go: ic("arrow-up-right"), back: ic("arrow-left"), search: ic("magnifying-glass"), words: ic("list-bullets")
   };
 
   /* ---------- 存储 ---------- */
@@ -87,7 +87,11 @@
     log: {},
     drills: {},
     drafts: {},
-    prefs: {}
+    prefs: {},
+    wlog: {},
+    wedit: {},
+    custom: [],
+    hidden: []
   });
   function load() {
     try {
@@ -103,7 +107,14 @@
     if (now) run(); else saveT = setTimeout(run, 120);
   };
   window.addEventListener("pagehide", () => App.save(true));
-  App.resetAll = () => { const keep = { quiz: App.S.quiz, theme: App.S.theme }; App.S = Object.assign(defaults(), keep); App.save(true); };
+  // 重置学习记录：保留 Quiz 日期、外观、对单词的修改、自己加的词和隐藏的词
+  App.resetAll = () => {
+    const o = App.S;
+    const keep = { quiz: o.quiz, theme: o.theme, rate: o.rate, autoplay: o.autoplay, wedit: o.wedit || {}, custom: o.custom || [], hidden: o.hidden || [] };
+    App.S = Object.assign(defaults(), keep);
+    App.resetCards && App.resetCards();
+    App.save(true);
+  };
   App.log = (kind, n = 1) => {
     const k = todayKey();
     const d = (App.S.log[k] = App.S.log[k] || {});

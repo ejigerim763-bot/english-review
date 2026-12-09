@@ -7,7 +7,7 @@ const names = ["speaker-high", "star", "caret-left", "caret-right", "caret-down"
   "sparkle", "house", "cards", "exam", "user-circle", "headphones", "skip-back", "skip-forward", "repeat-once",
   "calendar-dots", "clock", "fire", "target", "lightning", "notebook", "gear-six", "moon", "sun", "arrow-right",
   "shuffle", "ear", "translate", "text-aa", "list-checks", "highlighter", "info", "flag", "trophy", "waveform",
-  "download-simple", "upload-simple", "book-bookmark", "check-circle", "x-circle", "lightbulb", "copy", "sliders-horizontal", "speaker-slash", "arrow-up-right", "arrow-left"];
+  "download-simple", "upload-simple", "book-bookmark", "check-circle", "x-circle", "lightbulb", "copy", "sliders-horizontal", "speaker-slash", "arrow-up-right", "arrow-left", "magnifying-glass", "list-bullets"];
 const fill = ["star", "house", "cards", "book-open-text", "exam", "user-circle", "play", "pause", "skip-back", "skip-forward", "fire", "speaker-high", "check-circle", "x-circle", "lightning", "sparkle", "highlighter", "headphones"];
 const out = {};
 const grab = (f) => {

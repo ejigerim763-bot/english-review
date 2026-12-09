@@ -76,7 +76,7 @@
   App.glass = () => { $$(".lg").forEach((el) => attachGlass(el)); };
 
   /* ---------- 路由 ---------- */
-  const ORDER = { home: 0, cards: 1, read: 2, drill: 3, me: 4 };
+  const ORDER = { home: 0, cards: 1, words: 1.5, read: 2, drill: 3, me: 4 };
   function parse() {
     const h = location.hash.replace(/^#\/?/, "");
     const [path, qs] = h.split("?");
@@ -115,7 +115,8 @@
     }
     requestAnimationFrame(() => lens.classList.add("ready"));
   }
-  function updateNav(name, animate) { $$(".tabbar").forEach((n) => moveLens(n, name, animate)); }
+  const NAV_OF = { words: "cards" };
+  function updateNav(name, animate) { $$(".tabbar").forEach((n) => moveLens(n, NAV_OF[name] || name, animate)); }
 
   function cleanupLeaving() { $$(".page-leaving").forEach((x) => x.remove()); }
 

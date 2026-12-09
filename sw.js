@@ -1,11 +1,11 @@
 /* 离线缓存：页面和脚本联网优先（保证拿到新版本），字体、图标、朗读音频缓存优先 */
-const VERSION = "hzd-v3-20261209";
+const VERSION = "hzd-v4-20261209";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "assets/css/style.css",
   "assets/fonts/geist.woff2", "assets/fonts/display.woff2", "assets/fonts/newsreader.woff2", "assets/fonts/newsreader-italic.woff2", "assets/fonts/newsreader-ext.woff2",
   "assets/js/data/icons.js", "assets/js/data/audio.js", "assets/js/data/pron.js", "assets/js/data/articles.js", "assets/js/data/vocab.js", "assets/js/data/study.js",
-  "assets/js/core.js", "assets/js/home.js", "assets/js/cards.js", "assets/js/reader.js", "assets/js/drills.js", "assets/js/me.js", "assets/js/main.js",
+  "assets/js/core.js", "assets/js/srs.js", "assets/js/home.js", "assets/js/cards.js", "assets/js/words.js", "assets/js/reader.js", "assets/js/drills.js", "assets/js/me.js", "assets/js/main.js",
   "assets/icon.svg", "assets/icon-180.png"
 ];
 

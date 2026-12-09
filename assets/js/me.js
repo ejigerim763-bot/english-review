@@ -98,6 +98,7 @@
       const tabs = [["mistakes", `错题 ${App.S.mistakes.length}`], ["stars", "收藏"], ["settings", "设置"]];
       return `
         <div class="page-head"><h1 class="h-l">我的</h1></div>
+        <a class="wb-entry card spec" href="#/words"><span class="entry-ic">${icon.words}</span><b>单词库</b><span class="faint">${App.vocab.filter((v) => App.mastered(v.id)).length} / ${App.vocab.length}</span><span class="chev">${icon.right}</span></a>
         ${statsHTML()}
         <div class="sec" style="margin-top:28px">
           <div class="seg" style="margin-bottom:16px">${tabs.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
