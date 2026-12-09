@@ -8,7 +8,7 @@
     const S = App.S, now = Date.now();
     const ids = App.vocab.map((v) => v.id).concat(App.sents.map((s) => s.id));
     let seen = 0, due = 0;
-    ids.forEach((id) => { const c = S.cards[id]; if (c) { seen++; if (c.st === 1 || c.due <= now) due++; } });
+    ids.forEach((id) => { const c = S.cards[id]; if (c) { seen++; if (c.ph === "prob" || c.due <= now) due++; } });
     const fresh = ids.length - seen;
     const days = App.daysLeft();
     const studyDays = Math.max(1, days - 1);

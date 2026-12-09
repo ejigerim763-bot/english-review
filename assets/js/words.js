@@ -6,7 +6,8 @@
   let q = "";      // 搜索
 
   const stateOf = (id) => { const c = App.cardState(id); return !c ? "new" : c.known ? "known" : "learning"; };
-  const STATE_LABEL = { new: "没学", learning: "学习中", known: "已学会" };
+  const STATE_LABEL = { new: "没学", learning: "考察中", known: "已学会" };
+  const hard = (id) => { const c = App.cardState(id); return !!c && (c.lapses >= 2 || c.d >= 8); };
   const fmtDay = (k) => { const [y, m, d] = k.split("-").map(Number); return `${m}月${d}日`; };
   const keyOf = (t) => App.todayKey(new Date(t));
 
@@ -26,7 +27,7 @@
     const s = stateOf(v.id), hidden = App.words.isHidden(v.id);
     const ipa = App.ipa(v.head);
     return `<div class="wrow ${hidden ? "hidden" : ""}">
-      <button class="tick ${s}" data-tick="${v.id}" aria-label="${STATE_LABEL[s]}，点按${s === "known" ? "取消打勾" : "打勾"}">${s === "known" ? icon.check : ""}</button>
+      <button class="tick ${s} ${s === "learning" && (App.cardState(v.id).ok || 0) >= 1 ? "half" : ""}" data-tick="${v.id}" aria-label="${STATE_LABEL[s]}，点按${s === "known" ? "取消打勾" : "打勾"}">${s === "known" ? icon.check : ""}</button>
       <button class="wmain" data-edit="${esc(v.k)}">
         <span class="ww">${esc(v.head)}</span>${ipa ? `<span class="wipa">${esc(ipa)}</span>` : ""}
         <span class="wz">${esc(v.p)} ${esc(v.z)}</span>
@@ -48,6 +49,7 @@
       if (f === "known") list = list.filter((v) => stateOf(v.id) === "known");
       if (f === "todo") list = list.filter((v) => stateOf(v.id) !== "known");
       if (f === "star") { const st = App.stars(); list = list.filter((v) => st.has(v.id)); }
+      if (f === "hard") list = list.filter((v) => hard(v.id));
     }
     if (q) { const s = q.toLowerCase(); list = list.filter((v) => v.head.toLowerCase().includes(s) || v.k.includes(s) || String(v.z).includes(q)); }
     return list.length ? list.map(rowHTML).join("") : `<div class="empty">没有符合的词</div>`;
@@ -76,7 +78,7 @@
       ${day ? "" : `
       <div class="wb-tools">
         <label class="search"><span>${icon.search}</span><input class="input" id="wq" type="search" placeholder="搜索单词或释义" value="${esc(q)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <div class="seg">${[["all", "全部"], ["known", "已学会"], ["todo", "没学会"], ["star", "收藏"]].map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-wf="${k}">${l}</button>`).join("")}</div>
+        <div class="seg">${[["all", "全部"], ["known", "已学会"], ["todo", "没学会"], ["hard", "易错"], ["star", "收藏"]].map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-wf="${k}">${l}</button>`).join("")}</div>
       </div>
       <div class="chips scroll" style="margin-bottom:12px">${chip("wu", "all", "全部单元")}${[5, 6, 7, 8].map((x) => chip("wu", String(x), "Unit " + x)).join("")}${App.S.custom.length ? chip("wu", "custom", "我加的") : ""}</div>`}
       <div class="wlist card" id="wlist">${listHTML()}</div>`;
@@ -88,10 +90,10 @@
     if (!v) return;
     const c = App.cardState(v.id), s = stateOf(v.id), hidden = App.words.isHidden(v.id);
     const ipa = App.ipa(v.head);
-    const next = c && c.known && c.due ? new Date(c.due) : null;
+    const next = c && c.due && c.due > Date.now() ? new Date(c.due) : null;
     App.openSheet(`
       <div class="sh-head"><button class="icon-btn glass" data-say="${esc(v.head)}" aria-label="发音">${icon.speak}</button><div class="sh-word grow" id="sheet-title">${esc(v.head)}</div></div>
-      <div class="sh-meta">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ""}<span class="tag ${s === "known" ? "hl" : ""}">${STATE_LABEL[s]}</span>${next ? `<span>下次复习 ${next.getMonth() + 1}月${next.getDate()}日</span>` : ""}${c ? `<span>背过 ${App.num(c.reps)} 次</span>` : ""}</div>
+      <div class="sh-meta">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ""}<span class="tag ${s === "known" ? "hl" : ""}">${STATE_LABEL[s]}</span>${s === "learning" && c ? `<span>考察 ${App.num(c.ok)} / 2</span>` : ""}${next ? `<span>下次复习 ${next.getMonth() + 1}月${next.getDate()}日</span>` : ""}${App.srs.recall(v.id) != null ? `<span>记住概率 ${Math.round(App.srs.recall(v.id) * 100)}%</span>` : ""}${c ? `<span>背过 ${App.num(c.reps)} 次</span>` : ""}</div>
       <form class="wform" id="wform">
         <div class="field"><label for="f-z">释义</label><input class="input" id="f-z" name="z" value="${esc(v.z)}"></div>
         <div class="wform-2">

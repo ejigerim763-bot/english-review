@@ -32,7 +32,7 @@
       r = { queue: q, kind: Object.fromEntries(q.map((id) => [id, "spot"])) };
     } else r = App.srs.buildRound(ids, o);
     sess = r.queue.length
-      ? { ids, queue: r.queue, kind: r.kind, i: 0, flipped: false, revealed: false, failed: {}, done: new Set(), total: r.queue.length, learned: [], wrong: 0, face: o.face }
+      ? { ids, queue: r.queue, kind: r.kind, i: 0, flipped: false, revealed: false, failed: {}, need: {}, seen: new Set(), done: new Set(), total: r.queue.length, learned: [], wrong: 0, face: o.face }
       : { empty: true, ids, anyKnown: ids.some((id) => App.mastered(id)) };
   }
 
@@ -78,6 +78,12 @@
     </div>`;
   }
 
+  // 错过的词还差最后一次时，换成中文面，逼自己回想出英文（主动回忆比再认更牢）
+  function faceOf(id) {
+    const s = sess;
+    return s.failed[id] && s.need[id] === 1 && id[0] === "w" && s.face === "en" ? "zh" : s.face;
+  }
+
   function sessionHTML() {
     const s = sess;
     if (s.i >= s.queue.length) return summaryHTML();
@@ -85,6 +91,8 @@
     const starred = App.S.stars.includes(id);
     const left = s.queue.length - s.i;
     const again = s.failed[id];
+    const face = faceOf(id);
+    const label = again ? (face !== s.face ? "看中文想英文" : `还要认对 ${s.need[id]} 次`) : KIND[s.kind[id]] || "";
     return `
     <div class="session">
       ${topBar(s)}
@@ -94,10 +102,10 @@
           <span class="swipe-hint l">不认识</span><span class="swipe-hint r">认识</span>
           <div class="fc-top">
             <button class="icon-btn" data-say="${esc(sayOf(id))}" aria-label="朗读">${icon.speak}</button>
-            <span class="fc-kind ${again ? "again" : ""}">${again ? "再来一次" : KIND[s.kind[id]] || ""}</span>
+            <span class="fc-kind ${again ? "again" : ""}">${label}</span>
             <button class="icon-btn ${starred ? "on" : ""}" data-act="star" aria-label="收藏">${starred ? icon.starFill : icon.star}</button>
           </div>
-          <div class="fc-mid ${s.flipped ? "fc-back" : ""}">${s.flipped ? back(id, s.face) : front(id, s.face)}</div>
+          <div class="fc-mid ${s.flipped ? "fc-back" : ""}">${s.flipped ? back(id, face) : front(id, face)}</div>
         </article>
       </div>
       <div class="rate">
@@ -113,6 +121,7 @@
   function summaryHTML() {
     const s = sess;
     const words = s.learned.filter((id) => id[0] === "w");
+    const probe = Object.keys(s.failed).filter((id) => id[0] === "w" && App.cardById(id) && !App.mastered(id));
     const L = App.srs.dayLog();
     const todayN = L.n.concat(L.r).filter((id) => id[0] === "w").length;
     return `
@@ -122,6 +131,7 @@
         <div class="big">${s.learned.length}</div>
         <div class="legend3"><span>共 ${s.total} 张</span><span>错 ${s.wrong} 次</span><span>今天已学会 ${todayN} 个词</span></div>
         ${words.length ? `<div class="chips" style="justify-content:center;margin-top:18px">${words.slice(0, 12).map((id) => `<button class="tag hl" data-v="${esc(id.slice(2))}">${esc(App.cardById(id).head)}</button>`).join("")}${words.length > 12 ? `<a class="tag" href="#/words">+${words.length - 12}</a>` : ""}</div>` : ""}
+        ${probe.length ? `<div class="probe"><div class="muted small">这些词明天起再考两次，都一眼认出才打勾</div><div class="chips" style="justify-content:center;margin-top:8px">${probe.slice(0, 12).map((id) => `<button class="tag" data-v="${esc(id.slice(2))}">${esc(App.cardById(id).head)}</button>`).join("")}${probe.length > 12 ? `<a class="tag" href="#/words">+${probe.length - 12}</a>` : ""}</div></div>` : ""}
         <div class="sh-actions" style="justify-content:center;margin-top:26px">
           <button class="btn primary" data-act="again">再来一组</button>
           <a class="btn" href="#/words">${icon.bookmark}单词库</a>
@@ -183,13 +193,13 @@
     card.animate([{ transform: "rotateY(0deg)" }, { transform: `rotateY(${90 * dir}deg) scale(.97)` }], { duration: 160, easing: "cubic-bezier(.5, 0, .9, .4)", fill: "forwards" }).finished.then(go, go);
   }
 
-  // 不认识 / 模糊：隔几张再出现，绝不连着出现
-  function requeue(id, r) {
-    const gap = r === 0 ? 3 + ((Math.random() * 3) | 0) : 5 + ((Math.random() * 4) | 0);
+  // 再出现的间隔：不认识隔 3–5 张，模糊隔 5–8 张，认对了但还差一次隔 4–7 张；绝不连着出现
+  function requeue(id, how) {
+    const base = how === 0 ? 3 : how === 1 ? 5 : 4, spread = how === 1 ? 4 : how === 0 ? 3 : 4;
+    const gap = base + ((Math.random() * spread) | 0);
     let pos = Math.min(sess.queue.length, sess.i + 1 + gap);
     if (pos <= sess.i + 1) {
-      const inRound = new Set(sess.queue);
-      const f = App.srs.filler(sess.ids, inRound);
+      const f = App.srs.filler(sess.ids, new Set(sess.queue));
       if (f) { sess.queue.push(f); sess.kind[f] = "spot"; sess.total++; }
       pos = sess.queue.length;
     }
@@ -200,17 +210,29 @@
     if (!sess || sess.empty) return;
     const id = sess.queue[sess.i];
     if (!id) return;
+    App.tts.stop();
     const before = App.mastered(id);
-    App.srs.rate(id, r, { failed: !!sess.failed[id], kind: sess.kind[id] });
-    if (r === 2) {
-      sess.done.add(id);
-      if (!before && App.mastered(id)) sess.learned.push(id);
+    let leave = false;
+    if (!sess.seen.has(id)) {
+      // 这一轮第一次见：算一次正式测验，更新长期记忆
+      sess.seen.add(id);
+      const res = App.srs.first(id, r, sess.kind[id]);
+      if (res.pass) leave = true;
+      else { sess.failed[id] = 1; sess.need[id] = 2; sess.wrong++; requeue(id, r); }
     } else {
-      sess.failed[id] = (sess.failed[id] || 0) + 1;
-      sess.wrong++;
-      requeue(id, r);
+      // 后面再出现：只看本轮够不够两次认对
+      App.srs.again(id);
+      if (r === 2) {
+        sess.need[id] = (sess.need[id] || 1) - 1;
+        if (sess.need[id] <= 0) { leave = true; App.srs.leaveRound(id); }
+        else requeue(id, 2);
+      } else {
+        sess.need[id] = r === 0 ? 2 : Math.max(1, sess.need[id] || 1);
+        sess.wrong++;
+        requeue(id, r);
+      }
     }
-    // 同一张卡后面已经认识过了就跳过（比如被当作隔板的抽查词）
+    if (leave) { sess.done.add(id); if (!before && App.mastered(id)) sess.learned.push(id); }
     sess.i++;
     while (sess.i < sess.queue.length && sess.done.has(sess.queue[sess.i])) sess.i++;
     sess.flipped = false; sess.revealed = false;
@@ -222,7 +244,7 @@
     let x0 = null, y0 = 0, dx = 0, dy = 0, moved = false, lastX = 0, lastT = 0, vx = 0;
     const hl = card.querySelector(".swipe-hint.l"), hr = card.querySelector(".swipe-hint.r");
     card.addEventListener("pointerdown", (e) => {
-      if (e.target.closest("button, a")) return;
+      if (e.target.closest("button, a, .fc-top")) return;
       x0 = e.clientX; y0 = e.clientY; dx = dy = 0; moved = false; lastT = performance.now(); lastX = e.clientX; vx = 0;
       card.setPointerCapture && card.setPointerCapture(e.pointerId);
     });
@@ -310,7 +332,8 @@
       }
       // 自动朗读：英文面在卡片出现时读；中文面在第一次翻到背面时读
       if (card && autoplay() && (anim === "next" || anim === null || anim === "reveal")) {
-        const readNow = anim === "reveal" ? sess.face === "zh" : !sess.flipped && sess.face !== "zh";
+        const f = faceOf(sess.queue[sess.i]);
+        const readNow = anim === "reveal" ? f === "zh" : !sess.flipped && f !== "zh";
         if (readNow) { const sb = card.querySelector("[data-say]"); sb && sb.click(); }
         const nx = sess.queue[sess.i + 1];
         if (nx && anim !== "reveal") App.tts.prefetch(sayOf(nx));
@@ -318,7 +341,7 @@
       anim = null;
       if (root.querySelector("[data-celebrate='1']")) setTimeout(() => App.confetti(), 250);
     },
-    leave() { App.tts.stop(); }
+    leave(stay) { if (!stay) App.tts.stop(); }
   };
   App.resetCards = () => { sess = null; };
 })();

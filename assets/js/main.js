@@ -155,7 +155,7 @@
     const v = App.views[name];
     const dir = soft ? 0 : dirOf(prevRoute, r);
     App.navDir = dir;
-    if (current && current.leave) current.leave();
+    if (current && current.leave) current.leave(soft && current === v); // 同一页面内重绘（比如翻卡）时，页面可以选择不停止朗读
     if (!soft) App.closeSheet();
     cleanupLeaving();
     const y = window.scrollY;

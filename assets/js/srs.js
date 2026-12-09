@@ -1,19 +1,59 @@
 /* 记忆算法与单词库数据
  *
- * 参考 Anki（SM-2）和墨墨、不背单词一类软件的做法：
- * - 本轮里点“不认识”，隔 3–5 张再出现；点“模糊”，隔 5–8 张再出现；从不连着出现，直到点“认识”。
- * - 点“认识”才在单词库里打勾。这一轮里错过的词，明天一定再复习一次。
- * - 复习间隔按“难度系数”增长：1 天、2 天，再往后约 ×2.5；复习时答错，系数下降、间隔重来。
- * - 每天从已学会的词里随机抽几个来考，答错的取消打勾、重新学。
- * - 离考试不远时，所有已学会的词的下次复习都不会晚于考前一天。
- * - 每天学会了哪些词，都记在单词库里。
+ * 长期安排用 FSRS-6（Anki 现在的默认算法，墨墨背单词团队参与开发），参数用官方默认值：
+ *   每个词有“稳定度 S”（多少天后记住的概率降到 90%）和“难度 D”（1–10），
+ *   每次测验后按公式更新，下次复习定在记住概率降到 90% 的那天。
+ *
+ * 在此之上加了本站的规则：
+ *   1. 一轮里第一次见到就点“不认识”或“模糊”的词，本轮之后还要再点两次“认识”才放行；
+ *      中途又点“不认识”，就重新要求两次。这些词不会随机连着出现。
+ *   2. 这样的词本轮结束后仍是“没学会”，进入考察期；之后的测验里，要有两次（不同的天）
+ *      第一眼就认识，才在单词库里打勾。
+ *   3. 已学会的词复习时答错，取消打勾，同样进入考察期。
+ *   4. 每天从已学会的词里随机抽几个来考；离考试近时，下次复习不晚于考前一天。
  */
 (function () {
   "use strict";
   const { DAY, todayKey } = App;
   const S = () => App.S;
-  const START_EF = 2.5, MIN_EF = 1.3, MAX_EF = 3.0;
   const SPOT_PER_DAY = 10;
+  const RETENTION = 0.9;
+
+  /* ---------- FSRS-6 ---------- */
+  const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
+  const DECAY = -W[20], FACTOR = Math.pow(0.9, 1 / DECAY) - 1;
+  const clampD = (d) => Math.min(10, Math.max(1, d));
+  const D0 = (g) => clampD(W[4] - Math.exp(W[5] * (g - 1)) + 1);
+  const S0 = (g) => W[g - 1];
+  const Rt = (t, s) => Math.pow(1 + (FACTOR * t) / s, DECAY);
+  const intervalOf = (s) => (s / FACTOR) * (Math.pow(RETENTION, 1 / DECAY) - 1);
+  function nextD(d, g) {
+    const dd = -W[6] * (g - 3);
+    const d1 = d + (dd * (10 - d)) / 9;
+    return clampD(W[7] * D0(4) + (1 - W[7]) * d1);
+  }
+  function sRecall(d, s, r, g) {
+    const hard = g === 2 ? W[15] : 1, easy = g === 4 ? W[16] : 1;
+    return s * (Math.exp(W[8]) * (11 - d) * Math.pow(s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * hard * easy + 1);
+  }
+  function sForget(d, s, r) {
+    return Math.min(s, W[11] * Math.pow(d, -W[12]) * (Math.pow(s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)));
+  }
+  const sSameDay = (s, g) => s * Math.exp(W[17] * (g - 3 + W[18])) * Math.pow(s, -W[19]);
+  // 更新记忆状态。g: 1 不认识，2 模糊（按失败算，但难度罚得轻些），3 认识
+  function fsrs(c, g, now) {
+    if (!c.s) { c.s = S0(g === 2 ? 1 : g); c.d = D0(g); c.last = now; return; }
+    const days = Math.max(0, (now - (c.last || now)) / DAY);
+    const sameDay = App.todayKey(new Date(c.last || 0)) === App.todayKey(new Date(now));
+    if (sameDay) c.s = Math.max(0.05, sSameDay(c.s, g === 3 ? 3 : 1));
+    else {
+      const r = Rt(days, c.s);
+      c.s = g === 3 ? sRecall(c.d, c.s, r, 3) : sForget(c.d, c.s, r);
+    }
+    c.d = nextD(c.d, g);
+    c.last = now;
+  }
+  App.fsrs = { W, Rt, intervalOf, D0, S0 };
 
   /* ---------- 日期 ---------- */
   const sod = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -21,28 +61,34 @@
   // 第 n 天后的凌晨 4 点到期；离考试近时不晚于考前一天
   function dueAfter(days) {
     let due = sod() + days * DAY + 4 * 3600e3;
-    const qDay = sod(App.quizDate().getTime());
-    const cap = qDay - DAY + 4 * 3600e3;
+    const cap = sod(App.quizDate().getTime()) - DAY + 4 * 3600e3;
     if (Date.now() < cap && due > cap) due = cap;
     return due;
   }
   App.dueAfter = dueAfter;
+  // 按稳定度算下一次间隔（天），超过 2.5 天加一点随机，避免一大批词挤在同一天
+  function daysFor(s) {
+    let ivl = Math.max(1, Math.round(intervalOf(s)));
+    if (ivl > 2) ivl = Math.max(2, Math.round(ivl * (0.95 + Math.random() * 0.1)));
+    return ivl;
+  }
 
-  /* ---------- 旧数据迁移（莱特纳盒子 → 新算法） ---------- */
+  /* ---------- 旧数据迁移 ---------- */
   (function migrate() {
     const cards = S().cards || {};
     const IV = [0, 0.5, 1, 2, 4, 7];
     Object.keys(cards).forEach((id) => {
-      const c = cards[id];
-      if (c && c.b !== undefined && c.st === undefined) {
-        cards[id] = { st: c.b >= 1 ? 2 : 1, known: c.b >= 1, ivl: Math.max(1, Math.round(IV[c.b] || 1)), ef: START_EF, due: c.d || 0, reps: c.n || 0, lapses: c.l || 0, seen: c.d || 0 };
+      let c = cards[id];
+      if (!c) return;
+      if (c.b !== undefined && c.st === undefined) c = { st: c.b >= 1 ? 2 : 1, known: c.b >= 1, ivl: Math.max(1, Math.round(IV[c.b] || 1)), ef: 2.5, due: c.d || 0, reps: c.n || 0, lapses: c.l || 0, seen: c.d || 0 };
+      if (c.ph === undefined) {
+        const known = !!c.known;
+        cards[id] = { ph: known ? "rev" : "prob", known, ok: 0, s: known ? Math.max(1, c.ivl || 1) : 0.5, d: known ? clampD(5 - ((c.ef || 2.5) - 2.5) * 4) : 6.5, last: c.seen || Date.now(), due: c.due || Date.now(), reps: c.reps || 0, lapses: c.lapses || 0, seen: c.seen || 0 };
+        if (c.kd) cards[id].kd = c.kd;
       }
     });
     const s = S();
-    s.wlog = s.wlog || {};
-    s.wedit = s.wedit || {};
-    s.custom = s.custom || [];
-    s.hidden = s.hidden || [];
+    s.wlog = s.wlog || {}; s.wedit = s.wedit || {}; s.custom = s.custom || []; s.hidden = s.hidden || [];
   })();
 
   /* ---------- 单词库：修改、自定义词、隐藏 ---------- */
@@ -65,7 +111,7 @@
   S().custom.forEach(addCustomObj);
   App.vocab.forEach(applyEdit);
 
-  const W = (App.words = {
+  App.words = {
     isHidden: (id) => S().hidden.includes(id),
     setHidden(id, on) { const h = S().hidden, i = h.indexOf(id); if (on && i < 0) h.push(id); if (!on && i >= 0) h.splice(i, 1); App.save(); },
     edit(k, data) {
@@ -82,9 +128,10 @@
     add(w, p, z, ex) {
       w = String(w).trim().replace(/\s+/g, " ");
       if (!w) return { err: "先写单词" };
+      if (!/^[A-Za-z][A-Za-z0-9 '’-]{0,40}$/.test(w)) return { err: "单词只能包含英文字母、空格、连字符和撇号" };
       const k = w.toLowerCase();
       if (vmap.has(k)) return { err: "单词库里已经有 " + w };
-      const cw = { k, w, p: p.trim(), z: z.trim(), ex: (ex || "").trim(), t0: Date.now() };
+      const cw = { k, w, p: String(p || "").trim().slice(0, 20), z: String(z || "").trim().slice(0, 300), ex: String(ex || "").trim().slice(0, 400), t0: Date.now() };
       S().custom.push(cw);
       const v = addCustomObj(cw);
       App.save();
@@ -97,100 +144,96 @@
       delete S().cards[v.id];
       App.save();
     }
-  });
+  };
 
   /* ---------- 卡片状态 ---------- */
   const st = (id) => S().cards[id];
   App.cardState = st;
   App.mastered = (id) => { const c = st(id); return !!c && !!c.known; };
-  App.isDue = (id, t = Date.now()) => { const c = st(id); return !!c && c.st === 2 && c.due <= t; };
+  App.isDue = (id, t = Date.now()) => { const c = st(id); return !!c && c.due <= t; };
+  App.isLeech = (id) => { const c = st(id); return !!c && c.lapses >= 3; };
 
   function dayLog(k = todayKey()) { const L = S().wlog; return (L[k] = L[k] || { n: [], r: [], rev: 0, spot: 0 }); }
   App.srs = { dayLog, sod, eod };
 
   // 打勾：记进今天的“学会”名单（第一次学会记在 n，忘了又学会记在 r）
-  function tick(id, c, first) {
-    c.known = true;
+  function tick(id, c) {
+    const first = !c.kd;
+    c.known = true; c.ph = "rev"; c.ok = 0;
     const L = dayLog();
-    const arr = first ? L.n : L.r;
-    if (!L.n.includes(id) && !L.r.includes(id)) arr.push(id);
+    if (!L.n.includes(id) && !L.r.includes(id)) (first ? L.n : L.r).push(id);
     c.kd = todayKey();
   }
+  function blank(now) { return { ph: "prob", known: false, ok: 0, s: 0, d: 0, last: 0, due: now, reps: 0, lapses: 0 }; }
 
-  /* 评分：r = 0 不认识，1 模糊，2 认识
-   * info.failed：这一轮里它是不是错过；info.kind：new / review / learn / spot */
-  App.srs.rate = (id, r, info = {}) => {
+  /* 一轮里第一次见到这张卡时的评分：r = 0 不认识，1 模糊，2 认识
+   * 返回 { pass: 这一轮是否直接放行 } */
+  App.srs.first = (id, r, kind) => {
     const now = Date.now();
     const s = S();
-    let c = s.cards[id];
-    const isNew = !c;
-    if (!c) c = s.cards[id] = { st: 1, known: false, ivl: 0, ef: START_EF, due: now, reps: 0, lapses: 0 };
+    const isNew = !s.cards[id];
+    const c = s.cards[id] || (s.cards[id] = blank(now));
     c.reps++; c.seen = now;
     App.log("cards");
+    const early = kind === "spot" && c.due > eod(); // 提前抽查的，认识就不改安排
     if (r === 2) {
-      const wasKnown = c.known, everKnown = c.st === 2 || !!c.kd;
-      if (info.failed) {
-        c.ivl = 1; // 这一轮错过：明天再来
-      } else if (info.kind === "spot") {
-        dayLog().spot++;
-        if (c.due < now) { c.ivl = Math.max(c.ivl + 1, Math.round(c.ivl * c.ef)); c.due = dueAfter(c.ivl); }
-      } else if (isNew || c.st !== 2) {
-        c.ivl = 2; // 一眼就认识的新词，隔一天抽查
-      } else {
-        c.ivl = Math.max(c.ivl + 1, Math.round(c.ivl * c.ef * (0.95 + Math.random() * 0.1)));
-        c.ef = Math.min(MAX_EF, c.ef + 0.05);
-      }
-      if (info.failed || info.kind !== "spot" || !c.due) c.due = dueAfter(c.ivl);
-      if (c.st === 2 && info.kind !== "spot") dayLog().rev++;
-      c.st = 2;
-      if (!wasKnown) tick(id, c, !everKnown);
-    } else {
-      if (!info.failed) {
-        if (c.st === 2) { c.lapses++; c.ef = Math.max(MIN_EF, c.ef - (r === 0 ? 0.2 : 0.15)); }
-        else c.ef = Math.max(MIN_EF, c.ef - (r === 0 ? 0.1 : 0.05));
-        if (info.kind === "spot") dayLog().spot++;
-      }
-      c.known = false; // 取消打勾，本轮认识后再打回来
-      c.st = 1; c.due = now;
+      if (!early) fsrs(c, 3, now);
+      if (isNew) { tick(id, c); c.due = dueAfter(daysFor(c.s)); }
+      else if (c.ph === "prob") {
+        c.ok = (c.ok || 0) + 1;
+        if (c.ok >= 2) { tick(id, c); c.due = dueAfter(daysFor(c.s)); }
+        else c.due = dueAfter(1); // 考察期：明天再考一次
+      } else if (!early) { c.due = dueAfter(daysFor(c.s)); dayLog().rev++; }
+      if (kind === "spot") dayLog().spot++;
+      App.save();
+      return { pass: true };
     }
+    fsrs(c, r === 0 ? 1 : 2, now);
+    if (c.known) c.lapses++;
+    if (kind === "spot") dayLog().spot++;
+    c.known = false; c.ph = "prob"; c.ok = 0;
+    c.due = now; // 中途退出的话，下一轮先出现
     App.save();
-    return c;
+    return { pass: false };
   };
+  // 本轮错过的词达到要求、离开这一轮：仍是没学会，明天再考
+  App.srs.leaveRound = (id) => { const c = st(id); if (c && !c.known) { c.due = dueAfter(1); App.save(); } };
+  // 后面几次出现只记次数，不改长期安排
+  App.srs.again = (id) => { const c = st(id); if (c) { c.reps++; c.seen = Date.now(); App.log("cards"); App.save(); } };
 
   // 在单词库里手动打勾 / 取消
   App.srs.setKnown = (id, on) => {
-    const s = S();
+    const s = S(), now = Date.now();
     let c = s.cards[id];
     if (on) {
-      const first = !c || (c.st !== 2 && !c.kd);
-      if (!c) c = s.cards[id] = { st: 2, known: false, ivl: 2, ef: START_EF, due: 0, reps: 0, lapses: 0 };
-      c.st = 2; c.ivl = Math.max(2, c.ivl || 0); c.due = dueAfter(c.ivl);
-      if (!c.known) tick(id, c, first);
-    } else if (c) { c.known = false; c.st = 1; c.due = Date.now(); }
+      if (!c) c = s.cards[id] = blank(now);
+      if (!c.s) { c.s = S0(3); c.d = D0(3); c.last = now; }
+      if (!c.known) tick(id, c);
+      c.due = dueAfter(daysFor(c.s));
+    } else if (c) { c.known = false; c.ph = "prob"; c.ok = 0; c.due = now; }
     App.save();
   };
   App.srs.reset = (id) => { delete S().cards[id]; App.save(); };
 
   /* ---------- 组一轮 ----------
-   * 顺序：上次没学完的 → 今天到期的复习 → 随机抽查已学会的 → 新词，总数是“每组张数” */
+   * 顺序：考察期里今天该考的 → 今天到期的复习 → 新词，随机抽查的已学会词穿插在新词中间 */
   App.srs.buildRound = (ids, o) => {
-    const now = Date.now(), end = eod();
+    const end = eod();
     const size = o.size === "all" ? ids.length : +o.size || 20;
     const kind = {};
     const L = dayLog();
     if (o.order === "weak" || o.order === "star") {
-      const q = App.shuffle(o.order === "weak" ? ids.filter((id) => { const c = st(id); return c && (c.lapses > 0 || c.st === 1 || c.ef < START_EF); }) : ids).slice(0, size);
-      q.forEach((id) => { kind[id] = st(id) ? "review" : "new"; });
+      const q = App.shuffle(o.order === "weak" ? ids.filter((id) => { const c = st(id); return c && (c.lapses > 0 || c.ph === "prob" || c.d > 7); }) : ids).slice(0, size);
+      q.forEach((id) => { kind[id] = st(id) ? (st(id).ph === "prob" ? "learn" : "review") : "new"; });
       return { queue: q, kind };
     }
-    const learn = ids.filter((id) => { const c = st(id); return c && c.st === 1; }).sort((a, b) => st(a).seen - st(b).seen);
-    const due = ids.filter((id) => { const c = st(id); return c && c.st === 2 && c.due <= end; }).sort((a, b) => st(a).due - st(b).due);
+    const learn = ids.filter((id) => { const c = st(id); return c && c.ph === "prob" && c.due <= end; }).sort((a, b) => st(a).due - st(b).due);
+    const due = ids.filter((id) => { const c = st(id); return c && c.ph === "rev" && c.due <= end; }).sort((a, b) => Rt((Date.now() - st(a).last) / DAY, st(a).s) - Rt((Date.now() - st(b).last) / DAY, st(b).s));
     let fresh = ids.filter((id) => !st(id));
     if (o.order === "random") fresh = App.shuffle(fresh);
     const reviewedToday = (c) => c.seen && c.seen >= sod();
     const spotPool = ids.filter((id) => { const c = st(id); return c && c.known && c.due > end && !reviewedToday(c); });
-    const spotN = Math.min(Math.max(0, SPOT_PER_DAY - L.spot), spotPool.length, Math.max(2, Math.round(size / 6)));
-    const spots = App.sample(spotPool, spotN);
+    const spots = App.sample(spotPool, Math.min(Math.max(0, SPOT_PER_DAY - L.spot), spotPool.length, Math.max(2, Math.round(size / 6))));
     const q = [];
     const push = (arr, k) => arr.forEach((id) => { if (q.length < size && !kind[id]) { q.push(id); kind[id] = k; } });
     push(learn, "learn");
@@ -199,11 +242,10 @@
     const spotTake = spots.slice(0, Math.min(spots.length, Math.max(1, Math.floor(room / 4))));
     const tail = [];
     fresh.forEach((id) => { if (q.length + tail.length + spotTake.length < size) { tail.push(id); kind[id] = "new"; } });
-    // 抽查的词均匀插进新词里
     spotTake.forEach((id, j) => { kind[id] = "spot"; tail.splice(Math.round(((j + 1) * tail.length) / (spotTake.length + 1)) + j, 0, id); });
     return { queue: q.concat(tail), kind };
   };
-  // 本轮没有别的卡可隔开时，找一个已学会的词来当“隔板”（顺便抽查）
+  // 本轮没有别的卡可以隔开时，找一个已学会的词当“隔板”（顺便抽查）
   App.srs.filler = (ids, exclude) => {
     const pool = ids.filter((id) => { const c = st(id); return c && c.known && !exclude.has(id); });
     return pool.length ? pool[(Math.random() * pool.length) | 0] : null;
@@ -217,9 +259,11 @@
       const c = st(id);
       if (!c) { fresh++; return; }
       if (c.known) known++; else learning++;
-      if (c.st === 1 || c.due <= end) dueToday++;
+      if (c.due <= end) dueToday++;
       else if (c.due <= tomorrowEnd) dueTomorrow++;
     });
     return { known, learning, fresh, dueToday, dueTomorrow, total: ids.length };
   };
+  // 记住的概率（给单词库显示用）
+  App.srs.recall = (id) => { const c = st(id); if (!c || !c.s) return null; return Rt(Math.max(0, (Date.now() - c.last) / DAY), c.s); };
 })();

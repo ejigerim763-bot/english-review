@@ -126,6 +126,11 @@
       const c = d.cards[k];
       if (!isObj(c)) return;
       if (c.b !== undefined) { o.cards[k] = { b: num(c.b, 0, 0, 5), d: num(c.d), n: num(c.n, 0, 0), l: num(c.l, 0, 0) }; return; }
+      if (c.ph !== undefined) {
+        o.cards[k] = { ph: c.ph === "rev" ? "rev" : "prob", known: c.known === true, ok: num(c.ok, 0, 0, 2), s: num(c.s, 0, 0, 36500), d: num(c.d, 0, 0, 10), last: num(c.last), due: num(c.due), reps: num(c.reps, 0, 0, 1e5), lapses: num(c.lapses, 0, 0, 1e5), seen: num(c.seen) };
+        if (typeof c.kd === "string" && DAYK.test(c.kd)) o.cards[k].kd = c.kd;
+        return;
+      }
       o.cards[k] = { st: num(c.st, 1, 1, 2) === 2 ? 2 : 1, known: c.known === true, ivl: num(c.ivl, 1, 0, 3650), ef: num(c.ef, 2.5, 1.3, 3), due: num(c.due), reps: num(c.reps, 0, 0, 1e5), lapses: num(c.lapses, 0, 0, 1e5), seen: num(c.seen) };
       if (typeof c.kd === "string" && DAYK.test(c.kd)) o.cards[k].kd = c.kd;
     });
