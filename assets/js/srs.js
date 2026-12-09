@@ -61,6 +61,7 @@
     App.vocab.push(v); vmap.set(v.k, v);
     return v;
   }
+  S().custom = S().custom.filter((cw) => cw && cw.k && !vmap.has(cw.k)); // 不能覆盖讲义里的词
   S().custom.forEach(addCustomObj);
   App.vocab.forEach(applyEdit);
 

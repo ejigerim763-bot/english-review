@@ -81,7 +81,7 @@
               const un = a.paras.find((p) => !(App.S.read[a.id] || []).includes(p.n));
               const go = last || (un ? un.n : 1);
               const done = r >= a.paras.length;
-              return `<a class="art card spec" href="#/read/${a.id}/${go}">
+              return `<a class="art card spec" href="#/read/${a.id}/${App.num(go, 1)}">
                 <span class="t">${esc(a.title)}</span>
                 <span class="n ${done ? "done" : ""}">${done ? "读完" : r + " / " + a.paras.length}</span>
               </a>`;

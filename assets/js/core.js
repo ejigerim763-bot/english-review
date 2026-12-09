@@ -100,6 +100,84 @@
     } catch (e) { return defaults(); }
   }
   App.S = load();
+  App.defaults = defaults;
+
+  /* ---------- 导入校验 ----------
+   * 进度码是别人也能发来的文本，导入前逐项检查：只留认识的字段，数字必须是数字，文字限长，
+   * 编号必须符合格式。显示时再统一转义，两道保险。 */
+  const num = (v, d = 0, lo = -Infinity, hi = Infinity) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+  App.num = num;
+  const str = (v, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
+  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const DAYK = /^\d{4}-\d{2}-\d{2}$/;
+  const CARD = /^(w:[A-Za-z0-9 '’.-]{1,60}|s:\d{1,3})$/;
+  const ART = /^u\d[ab]$/;
+  const keys = (o, re, max = 2000) => (isObj(o) ? Object.keys(o).filter((k) => re.test(k)).slice(0, max) : []);
+  const ids = (a, max = 5000) => (Array.isArray(a) ? a.filter((x) => typeof x === "string" && CARD.test(x)).slice(0, max) : []);
+  App.sanitizeState = (d) => {
+    if (!isObj(d)) return null;
+    const o = defaults();
+    if (typeof d.quiz === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.quiz)) o.quiz = d.quiz;
+    if (["auto", "light", "dark"].includes(d.theme)) o.theme = d.theme;
+    o.rate = num(d.rate, 1, 0.5, 1.5);
+    o.voice = str(d.voice, 120);
+    if (typeof d.autoplay === "boolean") o.autoplay = d.autoplay;
+    keys(d.cards, CARD).forEach((k) => {
+      const c = d.cards[k];
+      if (!isObj(c)) return;
+      if (c.b !== undefined) { o.cards[k] = { b: num(c.b, 0, 0, 5), d: num(c.d), n: num(c.n, 0, 0), l: num(c.l, 0, 0) }; return; }
+      o.cards[k] = { st: num(c.st, 1, 1, 2) === 2 ? 2 : 1, known: c.known === true, ivl: num(c.ivl, 1, 0, 3650), ef: num(c.ef, 2.5, 1.3, 3), due: num(c.due), reps: num(c.reps, 0, 0, 1e5), lapses: num(c.lapses, 0, 0, 1e5), seen: num(c.seen) };
+      if (typeof c.kd === "string" && DAYK.test(c.kd)) o.cards[k].kd = c.kd;
+    });
+    keys(d.read, ART).forEach((k) => { if (Array.isArray(d.read[k])) o.read[k] = d.read[k].map((x) => num(x, 0, 0, 200)).filter((x) => x > 0).slice(0, 200); });
+    if (isObj(d.last) && ART.test(d.last.a)) o.last = { a: d.last.a, p: num(d.last.p, 1, 1, 200) };
+    if (Array.isArray(d.mistakes)) o.mistakes = d.mistakes.filter((m) => isObj(m) && /^p[1-6]$/.test(m.p)).slice(0, 300)
+      .map((m) => ({ p: m.p, ref: str(m.ref, 80), q: str(m.q, 600), a: str(m.a, 600), u: str(m.u, 600), t: num(m.t) }));
+    o.stars = ids(d.stars, 1000);
+    if (Array.isArray(d.notebook)) o.notebook = d.notebook.filter((n) => isObj(n) && /^[A-Za-z][A-Za-z'’-]{0,39}$/.test(n.w)).slice(0, 1000)
+      .map((n) => ({ w: n.w, s: str(n.s, 600), src: str(n.src, 200), t: num(n.t) }));
+    keys(d.log, DAYK).forEach((k) => {
+      const l = d.log[k]; if (!isObj(l)) return;
+      o.log[k] = {};
+      ["cards", "q", "para", "drills", "gc", "gp"].forEach((f) => { if (l[f] != null) o.log[k][f] = num(l[f], 0, 0, 1e5); });
+    });
+    keys(d.drills, /^p[1-6]$/).forEach((k) => { const x = d.drills[k]; if (isObj(x)) o.drills[k] = { n: num(x.n, 0, 0, 1e5), q: num(x.q, 0, 0, 1e6), c: num(x.c, 0, 0, 1e6) }; });
+    if (isObj(d.prefs)) Object.keys(d.prefs).slice(0, 60).forEach((k) => {
+      if (!/^[a-z0-9_]{1,20}$/i.test(k)) return;
+      const v = d.prefs[k];
+      if (k === "cards" && isObj(v)) {
+        o.prefs.cards = {
+          unit: ["all", "custom", "5", "6", "7", "8", 5, 6, 7, 8].includes(v.unit) ? String(v.unit) : "all",
+          art: ART.test(v.art) ? v.art : "",
+          type: ["mix", "w", "s"].includes(v.type) ? v.type : "mix",
+          order: ["smart", "random", "weak", "star"].includes(v.order) ? v.order : "smart",
+          size: ["all", 10, 20, 40, "10", "20", "40"].includes(v.size) ? v.size : 20,
+          face: v.face === "zh" ? "zh" : "en"
+        };
+      } else if (typeof v === "boolean") o.prefs[k] = v;
+      else if (typeof v === "number" && Number.isFinite(v)) o.prefs[k] = v;
+      else if (typeof v === "string" && /^[\w-]{0,20}$/.test(v)) o.prefs[k] = v;
+      else if (Array.isArray(v)) o.prefs[k] = v.map((x) => num(x, 0, 0, 99)).filter(Boolean).slice(0, 10);
+    });
+    keys(d.wlog, DAYK, 400).forEach((k) => {
+      const l = d.wlog[k]; if (!isObj(l)) return;
+      o.wlog[k] = { n: ids(l.n), r: ids(l.r), rev: num(l.rev, 0, 0, 1e5), spot: num(l.spot, 0, 0, 1e5) };
+    });
+    keys(d.wedit, /^[A-Za-z0-9 '’.-]{1,60}$/).forEach((k) => {
+      const e = d.wedit[k]; if (!isObj(e)) return;
+      const r = {}; ["z", "p", "c", "t"].forEach((f) => { if (typeof e[f] === "string") r[f] = str(e[f], 300); });
+      if (Object.keys(r).length) o.wedit[k] = r;
+    });
+    if (Array.isArray(d.custom)) {
+      const seen = new Set();
+      o.custom = d.custom.filter((c) => isObj(c) && /^[A-Za-z][A-Za-z0-9 '’-]{0,40}$/.test(c.w)).slice(0, 2000)
+        .map((c) => ({ k: c.w.toLowerCase(), w: c.w, p: str(c.p, 20), z: str(c.z, 300), ex: str(c.ex, 400), c: str(c.c, 300), t: str(c.t, 300), t0: num(c.t0) }))
+        .filter((c) => !seen.has(c.k) && seen.add(c.k));
+    }
+    o.hidden = ids(d.hidden, 5000);
+    if (num(d.lastBackup)) o.lastBackup = num(d.lastBackup);
+    return o;
+  };
   let saveT = 0;
   App.save = (now) => {
     clearTimeout(saveT);

@@ -125,6 +125,7 @@
         <div class="sh-actions" style="justify-content:center;margin-top:26px">
           <button class="btn primary" data-act="again">再来一组</button>
           <a class="btn" href="#/words">${icon.bookmark}单词库</a>
+          ${App.needsBackup && App.needsBackup() ? `<a class="btn ghost" href="#/me">${icon.upload}备份进度</a>` : ""}
         </div>
       </div>
     </div>`;

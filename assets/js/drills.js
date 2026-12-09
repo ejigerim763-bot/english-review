@@ -366,7 +366,7 @@
             ${n > 1 ? `<button class="icon-btn" data-act="nextS" aria-label="下一句">${icon.next}</button>` : ""}
           </div>
           <span class="p1pos" id="p1pos">${n > 1 ? `${n} 句` : ""}</span>
-          <label class="rate-ctl">${icon.wave}<input type="range" min="0.6" max="1.4" step="0.05" value="${App.S.rate}" data-act="rate" aria-label="语速"><span class="num">${(+App.S.rate).toFixed(2)}×</span></label>
+          <label class="rate-ctl">${icon.wave}<input type="range" min="0.6" max="1.4" step="0.05" value="${App.num(App.S.rate, 1)}" data-act="rate" aria-label="语速"><span class="num">${(+App.S.rate).toFixed(2)}×</span></label>
         </div>`;
       if (s.mode === "sent") {
         let res = "";
@@ -500,7 +500,7 @@
           const d = App.S.drills[p.id];
           return `<a class="drill-card card spec" href="#/drill/${p.id}">
             <div class="dc-top"><span class="dc-num">${p.part.replace(/^Part\s+/, "")}</span><span class="dc-w">${p.w}%</span></div>
-            <div><h3><span>${p.name}</span></h3>${d ? `<span class="dc-done">${d.n} 组，${d.q ? Math.round((d.c / d.q) * 100) : 0}%</span>` : ""}</div>
+            <div><h3><span>${p.name}</span></h3>${d ? `<span class="dc-done">${App.num(d.n)} 组，${App.num(d.q) ? Math.round((App.num(d.c) / App.num(d.q)) * 100) : 0}%</span>` : ""}</div>
           </a>`;
         }).join("")}
       </div>`;

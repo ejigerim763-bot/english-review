@@ -91,7 +91,7 @@
     const next = c && c.known && c.due ? new Date(c.due) : null;
     App.openSheet(`
       <div class="sh-head"><button class="icon-btn glass" data-say="${esc(v.head)}" aria-label="发音">${icon.speak}</button><div class="sh-word grow" id="sheet-title">${esc(v.head)}</div></div>
-      <div class="sh-meta">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ""}<span class="tag ${s === "known" ? "hl" : ""}">${STATE_LABEL[s]}</span>${next ? `<span>下次复习 ${next.getMonth() + 1}月${next.getDate()}日</span>` : ""}${c ? `<span>背过 ${c.reps} 次</span>` : ""}</div>
+      <div class="sh-meta">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ""}<span class="tag ${s === "known" ? "hl" : ""}">${STATE_LABEL[s]}</span>${next ? `<span>下次复习 ${next.getMonth() + 1}月${next.getDate()}日</span>` : ""}${c ? `<span>背过 ${App.num(c.reps)} 次</span>` : ""}</div>
       <form class="wform" id="wform">
         <div class="field"><label for="f-z">释义</label><input class="input" id="f-z" name="z" value="${esc(v.z)}"></div>
         <div class="wform-2">

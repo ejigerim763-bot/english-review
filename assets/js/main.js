@@ -207,6 +207,16 @@
   setInterval(App.tick, 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) App.tick(); });
 
+  /* ---------- 防止进度被浏览器清掉 ----------
+   * 浏览器空间紧张或长期不用时会清理网站数据（iPhone Safari 7 天不打开就可能清）。
+   * 申请“持久存储”；添加到主屏幕的不受 7 天限制。 */
+  App.standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persisted().then((p) => (p ? true : navigator.storage.persist())).then((ok) => { App.persisted = !!ok; }).catch(() => {});
+  }
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); App.installPrompt = e; });
+  window.addEventListener("appinstalled", () => { App.installPrompt = null; App.standalone = true; });
+
   /* ---------- 离线：缓存页面和朗读音频 ---------- */
   if ("serviceWorker" in navigator && /^https:|^http:\/\/localhost/.test(location.href)) {
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

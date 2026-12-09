@@ -64,7 +64,7 @@
       ${row(icon.cal, "Quiz 日期", `<button class="btn sm" data-act="quiz">${App.fmtDate(qd)} ${App.pad(qd.getHours())}:${App.pad(qd.getMinutes())}</button>`)}
       ${row(icon.sun, "外观", `<div class="seg">${[["auto", "自动"], ["light", "白"], ["dark", "黑"]].map(([k, l]) => `<button class="${App.S.theme === k ? "on" : ""}" data-theme-set="${k}">${l}</button>`).join("")}</div>`)}
       ${row(icon.speak, "抽卡自动朗读", `<div class="seg">${[[true, "开"], [false, "关"]].map(([k, l]) => `<button class="${(App.S.autoplay !== false) === k ? "on" : ""}" data-auto-set="${k ? 1 : 0}">${l}</button>`).join("")}</div>`)}
-      ${row(icon.wave, "语速", `<label class="rate-ctl"><input type="range" min="0.6" max="1.4" step="0.05" value="${App.S.rate}" data-set="rate" aria-label="朗读语速"><span class="num">${(+App.S.rate).toFixed(2)}×</span></label>`)}
+      ${row(icon.wave, "语速", `<label class="rate-ctl"><input type="range" min="0.6" max="1.4" step="0.05" value="${App.num(App.S.rate, 1)}" data-set="rate" aria-label="朗读语速"><span class="num">${App.num(App.S.rate, 1).toFixed(2)}×</span></label>`)}
       ${row(icon.download, "离线朗读", `<div class="dl-bar progress hide" id="dl-bar"><i style="width:0"></i></div><button class="btn sm" data-act="offline" id="dl-btn">下载</button>`)}
       ${voices.length ? row(icon.ear, "备用语音", `<select class="select" data-set="voice" style="max-width:200px;min-height:38px;padding:6px 12px"><option value="">自动</option>${voices.map((v) => `<option ${App.S.voice === v.name ? "selected" : ""} value="${esc(v.name)}">${esc(v.name)}</option>`).join("")}</select>`) : ""}
       ${row(icon.upload, "同步进度", `<button class="btn sm" data-act="export">${icon.copy}复制</button><button class="btn sm" data-act="import">粘贴</button>`)}
@@ -90,6 +90,37 @@
     else { App.toast("朗读已全部存到本机，没网也能用", "ok"); btn.textContent = "已下载"; }
   }
 
+  // 有进度、但 3 天没备份时提醒
+  App.needsBackup = () => Object.keys(App.S.cards).length >= 10 && (!App.S.lastBackup || Date.now() - App.S.lastBackup > 3 * App.DAY);
+  function safetyHTML() {
+    const show = App.needsBackup() || (!App.standalone && Object.keys(App.S.cards).length >= 10);
+    if (!show) return "";
+    const lb = App.S.lastBackup ? new Date(App.S.lastBackup) : null;
+    return `<section class="safety card">
+      <div class="safety-top"><span class="entry-ic">${icon.upload}</span><div class="grow"><b>进度只存在这台设备上</b><span>${lb ? `上次备份 ${lb.getMonth() + 1}月${lb.getDate()}日` : "还没备份过"}</span></div></div>
+      <p>浏览器会清理长期不用的网站数据，iPhone 上 7 天不打开就可能清掉。添加到主屏幕，再定期复制进度码存好。</p>
+      <div class="sh-actions" style="margin-top:12px">
+        <button class="btn sm primary" data-act="export">${icon.copy}备份进度</button>
+        ${App.standalone ? "" : `<button class="btn sm" data-act="install">${icon.download}添加到主屏幕</button>`}
+      </div>
+    </section>`;
+  }
+  function installSheet() {
+    if (App.installPrompt) {
+      const p = App.installPrompt;
+      p.prompt();
+      p.userChoice && p.userChoice.then((r) => { if (r && r.outcome === "accepted") { App.toast("已添加到主屏幕", "ok"); App.installPrompt = null; } });
+      return;
+    }
+    App.openSheet(`
+      <div class="sh-title" id="sheet-title">添加到主屏幕</div>
+      <div class="steps">
+        <div><b>iPhone</b><span>用 Safari 打开网站，点底部的分享按钮，选“添加到主屏幕”。</span></div>
+        <div><b>安卓</b><span>用 Chrome 或系统浏览器打开，点右上角菜单，选“添加到主屏幕”或“安装应用”。</span></div>
+        <div><b>微信里</b><span>先点右上角的三个点，选“在浏览器打开”，再按上面的步骤。</span></div>
+      </div>`);
+  }
+
   App.views.me = {
     title: "我的",
     render(params) {
@@ -98,6 +129,7 @@
       const tabs = [["mistakes", `错题 ${App.S.mistakes.length}`], ["stars", "收藏"], ["settings", "设置"]];
       return `
         <div class="page-head"><h1 class="h-l">我的</h1></div>
+        ${safetyHTML()}
         <a class="wb-entry card spec" href="#/words"><span class="entry-ic">${icon.words}</span><b>单词库</b><span class="faint">${App.vocab.filter((v) => App.mastered(v.id)).length} / ${App.vocab.length}</span><span class="chev">${icon.right}</span></a>
         ${statsHTML()}
         <div class="sec" style="margin-top:28px">
@@ -127,11 +159,13 @@
         if (act === "starcards") { const o = Object.assign({}, App.pref("cards") || {}, { order: "star", unit: "all", art: "" }); App.pref("cards", o); }
         if (act === "clearm") App.ask("清空全部错题？", "清空错题本", () => { App.S.mistakes = []; App.save(); App.rerender(true); }, true);
         if (act === "quiz") App.quizSheet();
+        if (act === "install") installSheet();
         if (act === "offline") goOffline(t.closest("[data-act]"));
         if (act === "reset") App.ask("重置全部学习进度？卡片记录、已读段落、错题和收藏都会清空，不能撤销。", "重置进度", () => { App.resetAll(); App.toast("已重置"); App.rerender(true); }, true);
         if (act === "export") {
+          App.S.lastBackup = Date.now(); App.save(true);
           const code = "HZD1:" + btoa(unescape(encodeURIComponent(JSON.stringify(App.S))));
-          const done = () => App.toast("进度码已复制，发到另一台设备粘贴即可");
+          const done = () => { App.toast("进度码已复制，存好它就是备份", "ok"); App.rerender(true); };
           if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, () => showCode(code));
           else showCode(code);
         }
@@ -144,11 +178,12 @@
               r.querySelector("#imp-go").addEventListener("click", () => {
                 const v = r.querySelector("#imp").value.trim();
                 try {
-                  const data = JSON.parse(decodeURIComponent(escape(atob(v.replace(/^HZD1:/, "")))));
-                  if (!data || typeof data !== "object" || !data.cards) throw 0;
-                  App.S = Object.assign(App.S, data); App.save(true);
-                  document.documentElement.dataset.theme = App.S.theme || "auto";
-                  App.closeSheet(); App.toast("进度已导入"); App.rerender(true); App.tick();
+                  if (v.length > 2e6) throw 0;
+                  const data = App.sanitizeState(JSON.parse(decodeURIComponent(escape(atob(v.replace(/^HZD1:/, "").replace(/\s+/g, ""))))));
+                  if (!data) throw 0;
+                  App.S = data; App.save(true);
+                  App.closeSheet(); App.toast("进度已导入", "ok");
+                  setTimeout(() => location.reload(), 700); // 重新加载，让单词库的修改和自定义词生效
                 } catch (err) { App.toast("进度码无效，请完整复制后再粘贴"); }
               });
             }
