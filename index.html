@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>划重点 — 英语 Quiz 复习</title>
-  <meta name="claude:search" content="A Chinese-language English exam review app for textbook readings Units 5–8, with a live countdown to the quiz date. Students flip flashcards of bolded words and key sentences, read each article one paragraph at a time with highlighted exam points and sentence-by-sentence read-aloud, and practise six exam parts such as dictation, banked cloze and translation. Liquid-glass panels float over a soft moving aurora of highlighter yellow, ballpoint blue and coral, in light and dark themes. Similar to Anki or Quizlet study tools.">
+  <meta name="claude:search" content="A Chinese-language English exam review app for textbook readings Units 5–8, with a live countdown to the quiz date. Students flip flashcards of bolded words and key sentences, read each article one paragraph at a time with highlighted exam points and sentence-by-sentence read-aloud, and practise six exam parts such as dictation, banked cloze and translation. Minimal black-and-white liquid-glass panels with a single highlighter-yellow accent, in light and dark themes. Similar to Anki or Quizlet study tools.">
   <meta name="description" content="Units 5–8 英语 Quiz 复习：抽卡背词、课文逐段精读、按题型训练，内置课文朗读。">
-  <meta name="theme-color" content="#F3F4F7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#07090D" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -17,30 +17,20 @@
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preload" href="assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css">
   <script>
     // 尽早应用主题，避免闪烁
     try { var s = JSON.parse(localStorage.getItem('hzd.v1') || '{}'); if (s.theme) document.documentElement.dataset.theme = s.theme; } catch (e) {}
   </script>
 </head>
 <body>
-  <!-- 背景：荧光笔黄、圆珠笔蓝、改错笔橙三团柔光，玻璃要有东西可透 -->
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="bgfx" aria-hidden="true"></div>
   <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false"><defs id="lg-defs"></defs></svg>
 
   <header class="top">
     <a class="brand" href="#/" aria-label="划重点 首页"><span class="brand-mark">划重点</span></a>
-    <nav class="pillnav glass lg" aria-label="主导航">
-      <span class="lens" aria-hidden="true"></span>
-      <a href="#/" data-nav="home">首页</a>
-      <a href="#/cards" data-nav="cards">抽卡</a>
-      <a href="#/read" data-nav="read">精读</a>
-      <a href="#/drill" data-nav="drill">题型</a>
-      <a href="#/me" data-nav="me">我的</a>
-    </nav>
     <button class="countdown glass lg" id="countdown" type="button" aria-label="距离 Quiz 的时间，点按修改日期">
-      <span class="cd-ic" id="cd-ic" aria-hidden="true"></span>
+      <span class="cd-dot" aria-hidden="true"></span>
       <span class="cd-label">距 Quiz</span>
       <span class="cd-time" id="cd-time" aria-live="off">—</span>
     </button>
@@ -70,6 +60,7 @@
 
   <script src="assets/js/data/icons.js"></script>
   <script src="assets/js/data/audio.js"></script>
+  <script src="assets/js/data/pron.js"></script>
   <script src="assets/js/data/articles.js"></script>
   <script src="assets/js/data/vocab.js"></script>
   <script src="assets/js/data/study.js"></script>

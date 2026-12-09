@@ -67,34 +67,23 @@
     App.save();
   }
 
-  function ring(r, n) {
-    const done = r >= n, pct = n ? r / n : 0, C = 2 * Math.PI * 24;
-    return `<div class="ring ${done ? "done" : ""}" aria-label="已读 ${r} / ${n} 段">
-      <svg viewBox="0 0 54 54"><circle class="bg" cx="27" cy="27" r="24"/><circle class="fg" cx="27" cy="27" r="24" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}"/></svg>
-      <span>${done ? icon.check : Math.round(pct * 100) + "%"}</span></div>`;
-  }
   function listHTML() {
     const units = [5, 6, 7, 8];
     return `
-      <div class="page-head"><h1 class="h-l">文章精读</h1><p>选一篇课文，一屏读一段。Part V 选词填空和翻译出自 Unit 5–7，先读这几篇。</p></div>
+      <div class="page-head"><h1 class="h-l">文章精读</h1></div>
       ${units.map((u) => `
         <section class="unit">
-          <div class="unit-head"><b>Unit ${u}</b><span>${esc(App.unitTheme[u])}</span></div>
+          <div class="unit-head">Unit ${u}</div>
           <div class="rows">
             ${App.arts.filter((a) => a.unit === u).map((a) => {
               const r = (App.S.read[a.id] || []).length;
-              const nV = a.paras.reduce((n, p) => n + p.vocab.length, 0);
-              const nS = App.sents.filter((s) => s.a === a.id).length;
               const last = App.S.last && App.S.last.a === a.id ? App.S.last.p : null;
               const un = a.paras.find((p) => !(App.S.read[a.id] || []).includes(p.n));
               const go = last || (un ? un.n : 1);
+              const done = r >= a.paras.length;
               return `<a class="art card spec" href="#/read/${a.id}/${go}">
-                <div>
-                  <div class="t">${esc(a.title)}</div>
-                  <div class="z">${esc(a.zh)}</div>
-                  <div class="meta"><span>${a.paras.length} 段</span><span>${nV} 个加粗词</span><span>${nS} 个重点句</span>${a.id === "u7a" ? "<span>文档只收录了摘要</span>" : ""}</div>
-                </div>
-                ${ring(r, a.paras.length)}
+                <span class="t">${esc(a.title)}</span>
+                <span class="n ${done ? "done" : ""}">${done ? "读完" : r + " / " + a.paras.length}</span>
               </a>`;
             }).join("")}
           </div>
@@ -114,43 +103,39 @@
     const vocabList = p.vocab.map((v) => `<button class="pt" data-v="${esc(v.k)}"><b>${esc(v.head)}</b><span>${esc(v.p)} ${esc(v.z)}</span></button>`).join("");
     const phList = p.ph.map((r) => App.phById[r.id]).map((ph) => `<button class="pt" data-ph="${ph.id}"><b>${esc(ph.h)}</b><span>${esc(ph.z)}</span></button>`).join("");
     const ksList = p.ks.map((r) => App.sentById[r.id]).map((s) => `<button class="pt s" data-sent="${s.id}"><b>${esc(s.zh)}</b></button>`).join("");
-    const noteList = p.notes.map((n) => `<button class="pt s" data-fn="${n}"><b>注释 ${n}：${esc(firstSentence(App.notes[n]))}</b></button>`).join("");
-    const grp = (title, n, body, empty) => `<div class="grp"><h3>${title}<span class="n">${n}</span></h3>${n ? `<div class="pt-list">${body}</div>` : `<p class="empty-pt">${empty}</p>`}</div>`;
+    const noteList = p.notes.map((n) => `<button class="pt s" data-fn="${n}"><b>${n}. ${esc(firstSentence(App.notes[n]))}</b></button>`).join("");
+    const grp = (title, n, body) => `<div class="grp"><h3>${title} ${n}</h3><div class="pt-list">${body}</div></div>`;
     return `
     <div class="reader">
       <div class="reader-main">
         <div class="reader-head">
-          <a class="icon-btn" href="#/read" aria-label="返回文章列表">${icon.left}</a>
-          <div class="reader-title grow"><small>Unit ${a.unit}<i>${esc(a.theme)}</i></small>${esc(a.title)}</div>
-          <span class="pos">${idx + 1} / ${a.paras.length}</span>
+          <a class="icon-btn" href="#/read" aria-label="返回文章列表">${icon.back}</a>
+          <div class="reader-title grow">${esc(a.title)}</div>
         </div>
         <div class="segbar" role="tablist" aria-label="段落">
           ${a.paras.map((x) => `<button class="${x.n === p.n ? "cur" : read.includes(x.n) ? "read" : ""}" data-go="${x.n}" aria-label="第 ${x.n} 段"></button>`).join("")}
         </div>
         <article class="para-card card" id="para-card" data-morph="para:${a.id}" data-para="${a.id}:${p.n}">
-          <span class="para-num" aria-hidden="true">${a.id === "u7a" ? "" : p.n}</span>
-          ${p.sec ? `<div class="para-sec"><h3>${esc(p.sec.h)}</h3>${p.sec.by ? `<p>${esc(p.sec.by)}</p>` : ""}</div>` : ""}
           <div class="para-tools">
-            <button class="btn sm" data-act="speak">${icon.headphones}<span>朗读本段</span></button>
-            <button class="btn sm ${showGist ? "blue" : ""}" data-act="gist">${showGist ? icon.eyeOff : icon.eye}${showGist ? "收起大意" : "段落大意"}</button>
+            <button class="icon-btn" data-act="speak" aria-label="朗读本段">${icon.headphones}</button>
+            <button class="icon-btn ${showGist ? "on" : ""}" data-act="gist" aria-label="段落大意">${icon.translate}</button>
+            <span class="para-num">${idx + 1} / ${a.paras.length}</span>
           </div>
-          ${showGist ? `<div class="gist"><b>大意</b>${esc(p.gist)}</div>` : ""}
+          ${p.sec ? `<div class="para-sec"><h3>${esc(p.sec.h)}</h3>${p.sec.by ? `<p>${esc(p.sec.by)}</p>` : ""}</div>` : ""}
+          ${showGist ? `<div class="gist">${esc(p.gist)}</div>` : ""}
           <p class="para-text ${sweep ? "sweep" : ""}" lang="en">${paraHTML(a, p)}</p>
         </article>
         <div class="pager">
           ${prev ? `<a class="btn" href="#/read/${a.id}/${prev.n}">${icon.left}上一段</a>` : `<span></span>`}
           <span class="pos">${idx + 1} / ${a.paras.length}</span>
-          ${next ? `<a class="btn primary" href="#/read/${a.id}/${next.n}">下一段${icon.right}</a>` : `<a class="btn primary" href="#/drill/p6?a=${a.id}">做本篇阅读题</a>`}
+          ${next ? `<a class="btn primary" href="#/read/${a.id}/${next.n}">下一段${icon.right}</a>` : `<a class="btn primary" href="#/drill/p6?a=${a.id}">阅读题</a>`}
         </div>
       </div>
-      <aside class="points card" aria-label="本段考点">
-        <div class="points-head"><h2>本段考点</h2>
-          <div class="legend"><span><i class="lg-v"></i>加粗词</span><span><i class="lg-p"></i>短语</span><span><i class="lg-s"></i>重点句，点星号看解析</span></div>
-        </div>
-        ${grp("加粗词汇", p.vocab.length, vocabList, "本段没有加粗词。")}
-        ${grp("短语结构", p.ph.length, phList, "本段没有标注的短语。")}
-        ${grp("重点句", p.ks.length, ksList, "本段没有选为重点句的句子。")}
-        ${p.notes.length ? grp("注释", p.notes.length, noteList, "") : ""}
+      <aside class="points card ${p.vocab.length + p.ph.length + p.ks.length + p.notes.length ? "" : "hide"}" aria-label="本段考点">
+        ${p.vocab.length ? grp("词汇", p.vocab.length, vocabList) : ""}
+        ${p.ph.length ? grp("短语", p.ph.length, phList) : ""}
+        ${p.ks.length ? grp("重点句", p.ks.length, ksList) : ""}
+        ${p.notes.length ? grp("注释", p.notes.length, noteList) : ""}
       </aside>
     </div>`;
   }
@@ -203,10 +188,9 @@
         if (!b) return;
         if (b.dataset.act === "gist") { App.pref("gist", !(App.pref("gist") === true)); App.rerender(true); }
         if (b.dataset.act === "speak") {
-          const label = b.querySelector("span");
-          const reset = () => { b.classList.remove("saying"); b.firstElementChild.outerHTML = icon.headphones; label.textContent = "朗读本段"; markSentence(textEl, p, null); };
+          const reset = () => { b.classList.remove("saying"); b.innerHTML = icon.headphones; markSentence(textEl, p, null); };
           if (App.tts.busy && b.classList.contains("saying")) { App.tts.stop(); reset(); return; }
-          b.classList.add("saying"); b.firstElementChild.outerHTML = icon.pause; label.textContent = "停止";
+          b.classList.add("saying"); b.innerHTML = icon.pause;
           App.tts.speak(p.plain, {
             onsent: (i, n, part) => { const k = p.sents.findIndex((x) => x.text === part.text); markSentence(textEl, p, k >= 0 ? k : n === p.sents.length ? i : null); },
             onend: reset, onstop: reset

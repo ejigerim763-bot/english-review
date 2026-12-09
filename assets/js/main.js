@@ -11,7 +11,6 @@
     const n = NAV_IC[a.dataset.nav];
     a.insertAdjacentHTML("afterbegin", `<span class="tab-ic">${App.ic(n, "reg")}${App.ic(n + "-fill", "fil")}</span>`);
   });
-  $("#cd-ic").innerHTML = App.icon.clock;
 
   /* ---------- 液态玻璃折射（Chromium 支持 backdrop-filter 引用 SVG 滤镜） ---------- */
   const ua = navigator.userAgent;
@@ -116,7 +115,7 @@
     }
     requestAnimationFrame(() => lens.classList.add("ready"));
   }
-  function updateNav(name, animate) { $$(".pillnav, .tabbar").forEach((n) => moveLens(n, name, animate)); }
+  function updateNav(name, animate) { $$(".tabbar").forEach((n) => moveLens(n, name, animate)); }
 
   function cleanupLeaving() { $$(".page-leaving").forEach((x) => x.remove()); }
 

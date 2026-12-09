@@ -32,7 +32,7 @@
     document.body.appendChild(c);
     const g = c.getContext("2d"); g.scale(dpr, dpr);
     const cs = getComputedStyle(document.documentElement);
-    const cols = ["--hl", "--blue", "--coral", "--green"].map((k) => cs.getPropertyValue(k).trim() || "#FFE14D");
+    const cols = ["--hl", "--ink", "--hl", "--ink-3"].map((k) => cs.getPropertyValue(k).trim() || "#FFE500");
     const ox = x == null ? innerWidth / 2 : x, oy = y == null ? innerHeight * 0.38 : y;
     const P = Array.from({ length: 90 }, () => {
       const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9;
@@ -68,7 +68,7 @@
     aa: ic("text-aa"), list: ic("list-checks"), hl: ic("highlighter-fill"), info: ic("info"), flag: ic("flag"),
     trophy: ic("trophy"), wave: ic("waveform"), download: ic("download-simple"), upload: ic("upload-simple"),
     bookmark: ic("book-bookmark"), ok: ic("check-circle-fill"), no: ic("x-circle-fill"), bulb: ic("lightbulb"),
-    copy: ic("copy"), sliders: ic("sliders-horizontal"), cards: ic("cards"), sun: ic("sun"), moon: ic("moon")
+    copy: ic("copy"), sliders: ic("sliders-horizontal"), cards: ic("cards"), sun: ic("sun"), moon: ic("moon"), mute: ic("speaker-slash"), go: ic("arrow-up-right"), back: ic("arrow-left")
   };
 
   /* ---------- 存储 ---------- */
@@ -286,6 +286,9 @@
    * 3. 都不行才退回系统语音（部分安卓、微信内置浏览器没有英文语音）
    */
   const AUD = new Set(String(window.AUDIO || "").split(" ").filter(Boolean));
+  const PRON = window.PRON || {};
+  App.ipa = (w) => { const r = PRON[w] || PRON[String(w).toLowerCase()]; return r ? r[0] : ""; };
+  const SILENT = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABQAAAsAAaGhoaGhoaGhoaGhoaGhoaGhoaI6Ojo6Ojo6Ojo6Ojo6Ojo6Ojo6OtLS0tLS0tLS0tLS0tLS0tLS0tLTa2tra2tra2tra2tra2tra2tra2v//////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQD1QAAAAAAAALAWir0xAAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=";
   function audioKey(t) {
     t = String(t).replace(/\s+/g, " ").trim().toLowerCase();
     let h = 0x811c9dc5;
@@ -323,21 +326,37 @@
     const part = plan.parts[i];
     plan.opt.onsent && plan.opt.onsent(i, plan.parts.length, part);
     if (part.url) {
-      el.onended = () => playAt(my, i + 1);
-      el.onerror = () => { if (my !== seq) return; if (part.fallback) { part.url = null; playAt(my, i); } else playAt(my, i + 1); };
-      el.src = part.url;
+      // 在线词典音频取不到（或 2.5 秒还没开始）就换下一个来源：内置朗读，最后系统语音
+      const fail = () => { if (my !== seq || part.url !== url) return; clearTimeout(wait); part.url = (part.alt || []).shift() || null; playAt(my, i); };
+      const url = part.url;
+      el.onended = () => { clearTimeout(wait); playAt(my, i + 1); };
+      el.onerror = fail;
+      el.src = url;
       el.defaultPlaybackRate = el.playbackRate = rate();
+      const wait = part.alt && part.alt.length ? setTimeout(() => { if (el.paused || el.readyState < 3) fail(); }, 2500) : 0;
       const pr = el.play();
       pr && pr.catch((err) => {
-        if (my !== seq) return;
-        if (err && err.name === "NotAllowedError") { finish(my); App.toast("点一下播放按钮开始朗读"); }
-        else if (part.fallback) { part.url = null; playAt(my, i); }
-        else playAt(my, i + 1);
+        if (my !== seq || part.url !== url) return;
+        if (err && err.name === "NotAllowedError") { clearTimeout(wait); finish(my); }
+        else if (err && err.name === "AbortError") return;
+        else fail();
       });
       const nx = plan.parts[i + 1];
       if (nx && nx.url && window.fetch) fetch(nx.url).catch(() => {});
     } else speakSynth(my, part.text, () => playAt(my, i + 1));
   }
+  // iOS：第一次触摸时用一小段静音“解锁”播放器，之后抽卡自动朗读才不会被拦
+  let unlocked = false;
+  const unlock = () => {
+    if (unlocked) return;
+    unlocked = true;
+    if (plan) return;
+    el.src = SILENT; el.muted = true;
+    const p = el.play();
+    const done = () => { el.muted = false; };
+    p && p.then(() => { if (!plan) el.pause(); done(); }, done);
+  };
+  ["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, unlock, { capture: true, passive: true }));
   function speakSynth(my, text, next) {
     if (!tts.ok) { App.toast("这台设备没有英文语音，换 Safari 或 Chrome 试试"); return finish(my); }
     const voice = pickVoice();
@@ -358,15 +377,26 @@
     go();
   }
   // 把一段文字拆成能播放的片段：整句有音频就用整句，否则按句子拆
+  // 单词优先用有道词典的美式真人发音；重音随词性变的词（PRON 标了 1）用内置朗读
+  const youdao = (w) => "https://dict.youdao.com/dictvoice?type=2&audio=" + encodeURIComponent(w);
   function partsOf(text) {
     const t = String(text).trim();
-    if (AUD.has(audioKey(t))) return [{ text: t, url: clipUrl(audioKey(t)) }];
+    const k = audioKey(t);
+    if (/^[A-Za-z][A-Za-z'’-]*$/.test(t)) {
+      const pr = PRON[t] || PRON[t.toLowerCase()];
+      if (pr && pr[1] && AUD.has(k)) return [{ text: t, url: clipUrl(k) }];
+      return [{ text: t, url: youdao(t), alt: AUD.has(k) ? [clipUrl(k)] : [] }];
+    }
+    if (AUD.has(k)) return [{ text: t, url: clipUrl(k) }];
     const ss = sentences(t).map((x) => x.text);
     if (ss.length > 1 && ss.every((x) => AUD.has(audioKey(x)))) return ss.map((x) => ({ text: x, url: clipUrl(audioKey(x)) }));
-    if (/^[A-Za-z][A-Za-z'’-]*$/.test(t)) return [{ text: t, url: "https://dict.youdao.com/dictvoice?type=2&audio=" + encodeURIComponent(t), fallback: true }];
     return ss.length ? ss.map((x) => (AUD.has(audioKey(x)) ? { text: x, url: clipUrl(audioKey(x)) } : { text: x })) : [{ text: t }];
   }
-  tts.has = (text) => partsOf(text).every((p) => p.url && !p.fallback);
+  // 提前把下一张卡的读音取到缓存里
+  tts.prefetch = (text) => {
+    if (!window.fetch) return;
+    partsOf(text).forEach((p) => { if (p.url) fetch(p.url, /^https?:\/\/dict\./.test(p.url) ? { mode: "no-cors" } : undefined).catch(() => {}); });
+  };
   tts.stop = () => {
     seq++;
     const p = plan; plan = null;
@@ -434,59 +464,52 @@
   };
 
   // 词条弹层
+  // 弹层打开就读一遍（点的是哪个词就读哪个）
+  const autoSay = (root) => { const b = root.querySelector("[data-say]"); if (b && App.S.autoplay !== false) b.click(); };
+  const sayBtn = (text) => `<button class="icon-btn glass" data-say="${esc(text)}" aria-label="发音">${App.icon.speak}</button>`;
+
   App.vocabSheet = (key, opt = {}) => {
     const v = vmap.get(key);
     if (!v) return;
     const starred = App.S.stars.includes(v.id);
     const fm = App.formNote(v);
-    const meta = [v.p, v.surf.toLowerCase() !== v.l.toLowerCase() ? `文中：${v.surf}${fm ? `（${fm}）` : ""}` : ""].filter(Boolean).join("　");
-    const pts = [];
-    if (!v.x) {
-      pts.push(["Part II 词汇与结构", `原句挖空四选一，干扰项与它词性、形式相同，要靠词义区分。`]);
-      if (v.single) pts.push(["Part IV 句子填空", `看到「${v.ans[0]}______（${v.zh1}）」要能写出 <b>${esc(v.ans)}</b>，注意拼写${fm ? "与词形" : ""}。`]);
-      if (v.single && v.unit <= 7) pts.push(["Part V 选词填空", `空格需要 ${esc(v.p)}${fm ? `，且为${fm}` : ""}；本题型不用变形，直接选 <b>${esc(v.ans)}</b>。`]);
-    } else {
-      pts.push(["了解即可", "专有名词或缩写，读懂文章即可，一般不作为填空答案。"]);
-    }
+    const ipa = App.ipa(v.head);
+    const pts = v.x ? [] : ["Part II 选择"].concat(v.single ? ["Part IV 拼写"] : [], v.single && v.unit <= 7 ? ["Part V 选词"] : []);
     const rows = [];
     if (v.c) rows.push(["搭配", v.c]);
     if (v.f) rows.push(["词族", v.f]);
     if (v.t) rows.push(["提示", v.t]);
     const html = `
-      <div class="sh-head">
-        <div class="grow"><div class="sh-word" id="sheet-title">${esc(v.head)}</div><div class="sh-meta">${esc(meta)}</div></div>
-      </div>
+      <div class="sh-head">${sayBtn(v.head)}<div class="sh-word grow" id="sheet-title">${esc(v.head)}</div></div>
+      <div class="sh-meta">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ""}<span>${esc(v.p)}</span>${v.surf.toLowerCase() !== v.l.toLowerCase() ? `<span>文中 ${esc(v.surf)}${fm ? `（${fm}）` : ""}</span>` : ""}</div>
       <div class="sh-zh">${esc(v.z)}</div>
-      <div class="sh-actions" style="margin-top:14px">
-        <button class="btn sm" data-say="${esc(v.head)}">${App.icon.speak}发音</button>
-        <button class="btn sm ${starred ? "amber" : ""}" data-star="${v.id}">${starred ? App.icon.starFill : App.icon.star}${starred ? "已收藏" : "收藏"}</button>
-        <a class="btn sm ghost" href="https://dict.youdao.com/result?word=${encodeURIComponent(v.head)}&lang=en" target="_blank" rel="noopener">${App.icon.ext}有道词典</a>
-      </div>
-      ${rows.length ? `<div class="sh-sec"><h4>用法</h4><dl class="kv">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl></div>` : ""}
-      <div class="sh-sec"><h4>可能考点</h4><div class="exam-pts">${pts.map(([a, b]) => `<div class="exam-pt"><span class="tag blue">${a}</span><span>${b}</span></div>`).join("")}</div></div>
-      ${v.ctx ? `<div class="sh-sec"><h4>原句</h4><div class="ctx">${App.ctxHTML(v)}<span class="src">${esc(App.srcLabel(v.a, v.pn))}</span></div></div>` : ""}
-      ${opt.fromReader ? "" : `<div class="sh-actions"><a class="btn sm" href="#/read/${v.a}/${v.pn}">${App.icon.book}在课文中查看</a></div>`}
-    `;
-    App.openSheet(html);
+      ${rows.length ? `<div class="sh-sec"><dl class="kv">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl></div>` : ""}
+      ${pts.length ? `<div class="sh-sec"><h4>考点</h4><div class="chips">${pts.map((x) => `<span class="tag">${x}</span>`).join("")}</div></div>` : ""}
+      ${v.ctx ? `<div class="sh-sec"><div class="ctx">${App.ctxHTML(v)}<span class="src">${esc(App.srcLabel(v.a, v.pn))}</span></div></div>` : ""}
+      <div class="sh-actions">
+        <button class="btn sm" data-star="${v.id}">${starred ? App.icon.starFill : App.icon.star}${starred ? "已收藏" : "收藏"}</button>
+        <a class="btn sm ghost" href="https://dict.youdao.com/result?word=${encodeURIComponent(v.head)}&lang=en" target="_blank" rel="noopener">${App.icon.ext}有道</a>
+        ${opt.fromReader ? "" : `<a class="btn sm ghost" href="#/read/${v.a}/${v.pn}">${App.icon.book}原文</a>`}
+      </div>`;
+    App.openSheet(html, { mount: autoSay });
   };
 
   App.wordSheet = (word, ctx) => {
     const html = `
-      <div class="sh-head"><div class="grow"><div class="sh-word" id="sheet-title">${esc(word)}</div><div class="sh-meta">不是本课加粗词汇</div></div></div>
+      <div class="sh-head">${sayBtn(word)}<div class="sh-word grow" id="sheet-title">${esc(word)}</div></div>
+      ${ctx ? `<div class="sh-sec"><div class="ctx">${ctx.html}<span class="src">${esc(ctx.src)}</span></div></div>` : ""}
       <div class="sh-actions">
-        <button class="btn sm" data-say="${esc(word)}">${App.icon.speak}发音</button>
-        <a class="btn sm" href="https://dict.youdao.com/result?word=${encodeURIComponent(word)}&lang=en" target="_blank" rel="noopener">${App.icon.ext}有道词典</a>
-        <button class="btn sm blue" data-addnote="${esc(word)}">${App.icon.plus}加入生词本</button>
-      </div>
-      ${ctx ? `<div class="sh-sec"><h4>所在句子</h4><div class="ctx">${ctx.html}<span class="src">${esc(ctx.src)}</span></div></div>` : ""}
-    `;
+        <button class="btn sm" data-addnote="${esc(word)}">${App.icon.plus}生词本</button>
+        <a class="btn sm ghost" href="https://dict.youdao.com/result?word=${encodeURIComponent(word)}&lang=en" target="_blank" rel="noopener">${App.icon.ext}有道</a>
+      </div>`;
     App.openSheet(html, {
       mount(root) {
+        autoSay(root);
         const b = root.querySelector("[data-addnote]");
         b && b.addEventListener("click", () => {
           const w = word.toLowerCase();
           if (!App.S.notebook.some((n) => n.w === w)) App.S.notebook.unshift({ w, s: ctx ? ctx.text : "", src: ctx ? ctx.src : "", t: Date.now() });
-          App.save(); App.toast("已加入生词本"); b.disabled = true; b.textContent = "已在生词本";
+          App.save(); App.toast("已加入生词本", "ok"); b.disabled = true;
         });
       }
     });
@@ -507,15 +530,11 @@
       ctxHtml = esc(t.slice(0, i)) + `<mark class="m">${esc(t.slice(i, i + p.m.length))}</mark>` + esc(t.slice(i + p.m.length));
     }
     App.openSheet(`
-      <div class="sh-head"><div class="grow"><div class="sh-word" id="sheet-title">${esc(p.h)}</div><div class="sh-meta">短语 / 结构</div></div></div>
+      <div class="sh-head">${sayBtn(p.m)}<div class="sh-word grow" id="sheet-title" style="font-size:32px">${esc(p.h)}</div></div>
       <div class="sh-zh">${esc(p.z)}</div>
-      <div class="sh-actions" style="margin-top:14px"><button class="btn sm" data-say="${esc(p.m)}">${App.icon.speak}朗读</button></div>
-      <div class="sh-sec"><h4>可能考点</h4><div class="exam-pts">
-        <div class="exam-pt"><span class="tag blue">Part II 词汇与结构</span><span>结构题常考固定搭配中的介词、动词形式。</span></div>
-        <div class="exam-pt"><span class="tag blue">Part III 翻译</span><span>翻译句子时优先用上这个结构。</span></div>
-      </div></div>
-      ${ctxHtml ? `<div class="sh-sec"><h4>原句</h4><div class="ctx">${ctxHtml}<span class="src">${esc(App.srcLabel(p.a, pn))}</span></div></div>` : ""}
-    `);
+      <div class="sh-sec"><h4>考点</h4><div class="chips"><span class="tag">Part II 结构</span><span class="tag">Part III 翻译</span></div></div>
+      ${ctxHtml ? `<div class="sh-sec"><div class="ctx">${ctxHtml}<span class="src">${esc(App.srcLabel(p.a, pn))}</span></div></div>` : ""}
+    `, { mount: autoSay });
   };
 
   App.sentSheet = (id) => {
@@ -523,14 +542,12 @@
     if (!s) return;
     const starred = App.S.stars.includes(s.id);
     App.openSheet(`
-      <div class="sh-meta" style="margin-bottom:6px"><span class="tag blue">重点句</span>　${esc(App.srcLabel(s.a, s.p))}</div>
       <div class="sh-en" id="sheet-title">${esc(s.en)}</div>
       <div class="sh-zh" style="font-size:18px;font-weight:600">${esc(s.zh)}</div>
-      <div class="sh-sec"><h4>关键结构</h4><div class="chips">${s.k.map((k) => `<span class="tag hl">${esc(k)}</span>`).join("")}</div></div>
+      <div class="sh-sec"><div class="chips">${s.k.map((k) => `<span class="tag hl">${esc(k)}</span>`).join("")}</div></div>
       <div class="sh-actions">
         <button class="btn sm" data-say="${esc(s.en)}">${App.icon.speak}朗读</button>
-        <button class="btn sm ${starred ? "amber" : ""}" data-star="${s.id}">${starred ? App.icon.starFill : App.icon.star}${starred ? "已收藏" : "收藏"}</button>
-        <a class="btn sm ghost" href="#/drill/p3">${App.icon.edit}练翻译</a>
+        <button class="btn sm" data-star="${s.id}">${starred ? App.icon.starFill : App.icon.star}${starred ? "已收藏" : "收藏"}</button>
       </div>
     `);
   };
@@ -539,7 +556,7 @@
     const t = App.notes[n];
     if (!t) return;
     const html = esc(t).replace(/\*([^*]+)\*/g, "<i>$1</i>");
-    App.openSheet(`<div class="sh-meta" style="margin-bottom:8px"><span class="tag blue">注释 ${esc(n)}</span></div><div class="serif" id="sheet-title" style="font-size:18px;line-height:1.65;padding-right:30px">${html}</div>`);
+    App.openSheet(`<div class="serif" id="sheet-title" style="font-size:18px;line-height:1.65;padding-right:30px"><b style="font-family:var(--font-ui);margin-right:8px">${esc(n)}</b>${html}</div>`);
   };
 
   /* ---------- 倒计时 ---------- */
@@ -589,7 +606,6 @@
     const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     App.openSheet(`
       <div class="sh-title" id="sheet-title">Quiz 计划日</div>
-      <p class="muted" style="margin:6px 0 0">倒计时和每日任务量都按这个时间计算。</p>
       <div class="stack" style="margin-top:20px">
         <div class="field"><label for="qd">日期</label><input class="input" type="date" id="qd" value="${date}"></div>
         <div class="field"><label for="qt">开考时间</label><input class="input" type="time" id="qt" value="${time}"></div>
@@ -632,7 +648,6 @@
     if (star) {
       e.preventDefault();
       const on = App.toggleStar(star.dataset.star);
-      star.classList.toggle("amber", on);
       star.innerHTML = (on ? App.icon.starFill : App.icon.star) + (on ? "已收藏" : "收藏");
       return;
     }
