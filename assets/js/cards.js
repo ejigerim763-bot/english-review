@@ -94,6 +94,7 @@
     const bg = deckBg(id);
     const done = s.res[0].length + s.res[1].length + s.res[2].length;
     const say = isW ? c.head : c.en;
+    const left = s.queue.length - s.i;
     return `
     <div class="session">
       <div class="session-top">
@@ -103,13 +104,15 @@
       </div>
       <div class="deck" id="deck">
         <div class="deck-bg ${bg.cls}" aria-hidden="true">${esc(bg.t)}</div>
-        <article class="fcard glass" id="fcard" tabindex="0" aria-label="卡片，点按翻面">
+        ${left > 2 ? '<div class="deck-ghost g2" aria-hidden="true"></div>' : ""}${left > 1 ? '<div class="deck-ghost g1" aria-hidden="true"></div>' : ""}
+        <article class="fcard" id="fcard" tabindex="0" aria-label="卡片，点按翻面">
+          <span class="tint" aria-hidden="true"></span>
           <span class="swipe-hint l">不认识</span><span class="swipe-hint r">认识</span>
           <div class="fc-top">
             <span class="tag ${isW ? "hl" : "blue"}">${isW ? "加粗词" : "重点句"}</span>
             <span class="fc-src">${esc(App.srcLabel(c.a))}</span>
             <button class="icon-btn" data-say="${esc(say)}" aria-label="朗读">${icon.speak}</button>
-            <button class="icon-btn ${starred ? "on" : ""}" data-act="star" aria-label="收藏">${icon.star}</button>
+            <button class="icon-btn ${starred ? "on" : ""}" data-act="star" aria-label="收藏">${starred ? icon.starFill : icon.star}</button>
           </div>
           <div class="fc-mid ${s.flipped ? "fc-back" : ""}">${s.flipped ? back(id, s.face) : front(id, s.face)}</div>
           <div class="fc-hint">${s.flipped ? "右滑认识，左滑不认识" : "点按卡片翻面"}</div>
@@ -120,9 +123,9 @@
           <button class="btn red" data-rate="0">不认识<small>马上再来</small></button>
           <button class="btn amber" data-rate="1">模糊<small>今晚再看</small></button>
           <button class="btn blue" data-rate="2">认识<small>过几天再看</small></button>` : `
-          <button class="btn primary" data-act="flip" style="grid-column:1/-1">翻面</button>`}
+          <button class="btn primary lg" data-act="flip" style="grid-column:1/-1">翻面</button>`}
       </div>
-      <div class="kbd-hint">键盘：空格翻面，1 / 2 / 3 评分，← 不认识，→ 认识</div>
+      <div class="kbd-hint">空格翻面，1 / 2 / 3 评分，← 不认识，→ 认识，P 朗读</div>
     </div>`;
   }
   function summaryHTML() {
@@ -131,9 +134,10 @@
     const weak = Array.from(new Set(s.res[0].concat(s.res[1])));
     return `
     <div class="session">
-      <div class="summary glass">
-        <div class="muted">本组完成</div>
-        <div class="big">${n2}<span class="faint" style="font-size:28px"> / ${n0 + n1 + n2}</span></div>
+      <div class="summary card" data-celebrate="${n2 && n2 >= (n0 + n1 + n2) * 0.7 ? 1 : 0}">
+        <div class="trophy">${icon.trophy}</div>
+        <div class="muted">这一组过完了</div>
+        <div class="big">${n2}<small> / ${n0 + n1 + n2}</small></div>
         <div class="muted">认识 ${n2} 次，模糊 ${n1} 次，不认识 ${n0} 次</div>
         <div class="sh-actions" style="justify-content:center;margin-top:26px">
           <button class="btn primary" data-act="again">再来一组</button>
@@ -154,47 +158,48 @@
     const k = counts(items);
     const arts = App.arts.filter((a) => o.unit === "all" || a.unit === +o.unit);
     const chip = (key, val, label) => `<button class="chip ${String(o[key]) === String(val) ? "on" : ""}" data-opt="${key}" data-val="${val}">${label}</button>`;
+    const wide = matchMedia("(min-width: 1001px)").matches;
+    const artName = o.art ? App.artById[o.art].title : "";
+    const sum = [o.unit === "all" ? "全部单元" : "Unit " + o.unit, artName && (artName.length > 16 ? artName.slice(0, 15) + "…" : artName), { mix: "词和句", w: "只要词", s: "只要句" }[o.type], o.face === "zh" ? "中文面" : "英文面", (o.size === "all" ? "全部" : o.size + " 张")].filter(Boolean).join("，");
+    const n = o.size === "all" ? k.n : Math.min(+o.size, k.n);
     return `
-    <div class="sec-head" style="margin-top:8px"><div><h1 class="h-l">抽卡复习</h1><p class="muted" style="margin:6px 0 0">加粗词 ${App.vocab.length} 张，重点句 ${App.sents.length} 张。认识的会隔几天再出现，不认识的本组里再来一次。</p></div></div>
-    <div class="cards-setup">
-      <div class="panel glass">
-        <div class="opt-group"><span class="label">范围</span>
+    <div class="page-head"><h1 class="h-l">抽卡复习</h1><p>只过两样东西：加粗词 ${App.vocab.length} 张，重点句 ${App.sents.length} 张。认识的过几天再出现，不认识的这组里再来一次。</p></div>
+    <div class="setup">
+      <details class="setup-opts card" ${wide || App.pref("cardsOpen") ? "open" : ""}>
+        <summary>范围与设置<span class="sum">${esc(sum)}</span>${icon.down}</summary>
+        <div class="opt-group"><span class="label">单元</span>
           <div class="chips">${chip("unit", "all", "全部")}${[5, 6, 7, 8].map((u) => chip("unit", u, "Unit " + u)).join("")}</div>
           <select class="select select-art" data-opt="art" aria-label="只看某一篇">
             <option value="">${o.unit === "all" ? "全部文章" : "Unit " + o.unit + " 全部文章"}</option>
             ${arts.map((a) => `<option value="${a.id}" ${o.art === a.id ? "selected" : ""}>Unit ${a.unit} / ${esc(a.title)}</option>`).join("")}
           </select>
         </div>
-        <div class="opt-group"><span class="label">卡片</span><div class="chips">${chip("type", "mix", "词 + 句")}${chip("type", "w", "只要加粗词")}${chip("type", "s", "只要重点句")}</div></div>
+        <div class="opt-group"><span class="label">卡片</span><div class="chips">${chip("type", "mix", "词和句")}${chip("type", "w", "只要加粗词")}${chip("type", "s", "只要重点句")}</div></div>
         <div class="opt-group"><span class="label">正面显示</span><div class="chips">${chip("face", "en", "英文，回想中文")}${chip("face", "zh", "中文，回想英文")}</div></div>
-        <div class="opt-group"><span class="label">顺序</span><div class="chips">${chip("order", "smart", "到期优先，再学新卡")}${chip("order", "random", "随机")}${chip("order", "weak", "只看不熟的")}${chip("order", "star", "只看收藏")}</div></div>
-        <div class="opt-group"><span class="label">每组张数</span><div class="chips">${[10, 20, 40].map((n) => chip("size", n, n + " 张")).join("")}${chip("size", "all", "全部")}</div></div>
-      </div>
-      <div class="panel glass">
-        <div class="muted small">当前范围</div>
+        <div class="opt-group"><span class="label">顺序</span><div class="chips">${chip("order", "smart", "到期优先")}${chip("order", "random", "随机")}${chip("order", "weak", "只看不熟的")}${chip("order", "star", "只看收藏")}</div></div>
+        <div class="opt-group"><span class="label">每组张数</span><div class="chips">${[10, 20, 40].map((x) => chip("size", x, x + " 张")).join("")}${chip("size", "all", "全部")}</div></div>
+      </details>
+      <div class="setup-main card spec">
         <div class="stat3">
           <div><b>${k.fresh}</b><span>新卡</span></div>
           <div><b>${k.due}</b><span>到期</span></div>
           <div><b>${k.ok}</b><span>已掌握</span></div>
         </div>
-        <button class="btn primary lg block" data-act="start" ${k.n ? "" : "disabled"}>开始抽卡（${o.size === "all" ? k.n : Math.min(+o.size, k.n)} 张）</button>
-        <p class="faint small" style="margin:12px 0 0">「已掌握」指连续认识 3 次以上。手机上左右滑动评分，电脑上用方向键。</p>
+        <button class="btn primary lg block" data-act="start" ${k.n ? "" : "disabled"}>开始抽卡（${n} 张）</button>
+        <p class="faint small" style="margin:12px 2px 0">连续认识 3 次算掌握。手机上左右滑动评分，电脑上用方向键。</p>
       </div>
     </div>`;
   }
 
   /* ---------- 交互 ---------- */
+  let anim = null; // 下一次渲染时卡片怎么进场：flip / next
   function flip() {
     if (!sess || sess.flipped) return;
     const card = $("#fcard");
-    const go = () => { sess.flipped = true; App.rerender(true); };
-    if (!card || matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
-    card.classList.add("flip-out");
-    setTimeout(() => {
-      go();
-      const n = $("#fcard");
-      if (n) { n.style.transform = "scaleX(.02)"; n.style.transition = "none"; requestAnimationFrame(() => { n.style.transition = ""; n.style.transform = ""; }); }
-    }, 150);
+    const go = () => { sess.flipped = true; anim = "flip"; App.rerender(true); };
+    if (!card || !App.motion || !card.animate) return go();
+    card.style.transition = "none";
+    card.animate([{ transform: "rotateY(0deg)" }, { transform: "rotateY(90deg) scale(.97)" }], { duration: 170, easing: "cubic-bezier(.5, 0, .9, .4)", fill: "forwards" }).finished.then(go, go);
   }
   function rate(r) {
     if (!sess) return;
@@ -208,41 +213,52 @@
       sess.queue.splice(at, 0, id);
     }
     sess.i++; sess.flipped = false;
+    anim = "next";
     App.rerender(true);
   }
 
   function bindSwipe(card) {
-    let x0 = null, y0 = 0, dx = 0, dy = 0, moved = false;
-    const hl = card.querySelector(".swipe-hint.l"), hr = card.querySelector(".swipe-hint.r");
+    let x0 = null, y0 = 0, dx = 0, dy = 0, moved = false, t0 = 0, lastX = 0, lastT = 0, vx = 0;
+    const hl = card.querySelector(".swipe-hint.l"), hr = card.querySelector(".swipe-hint.r"), tint = card.querySelector(".tint");
+    const css = getComputedStyle(document.documentElement);
     card.addEventListener("pointerdown", (e) => {
       if (e.target.closest("button, a")) return;
-      x0 = e.clientX; y0 = e.clientY; dx = dy = 0; moved = false;
+      x0 = e.clientX; y0 = e.clientY; dx = dy = 0; moved = false; t0 = lastT = performance.now(); lastX = e.clientX; vx = 0;
       card.setPointerCapture && card.setPointerCapture(e.pointerId);
     });
     card.addEventListener("pointermove", (e) => {
       if (x0 == null) return;
       dx = e.clientX - x0; dy = e.clientY - y0;
+      const now = performance.now();
+      if (now > lastT) { vx = (e.clientX - lastX) / (now - lastT); lastX = e.clientX; lastT = now; }
       if (!moved && Math.abs(dx) < 8) return;
       if (!moved && Math.abs(dy) > Math.abs(dx)) { x0 = null; return; }
       moved = true;
       card.classList.add("dragging");
-      card.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`;
-      hl.style.opacity = dx < -30 ? Math.min(1, -dx / 110) : 0;
-      hr.style.opacity = dx > 30 ? Math.min(1, dx / 110) : 0;
+      card.style.transform = `translate3d(${dx}px, ${dy * 0.15}px, 0) rotate(${dx / 18}deg)`;
+      const k = Math.min(1, Math.abs(dx) / 120);
+      hl.style.opacity = dx < -24 ? k : 0;
+      hr.style.opacity = dx > 24 ? k : 0;
+      tint.style.background = dx < 0 ? css.getPropertyValue("--red-wash") : css.getPropertyValue("--green-wash");
+      tint.style.opacity = k;
     });
     const end = () => {
       if (x0 == null) return;
       x0 = null;
       card.classList.remove("dragging");
       if (!moved) { flip(); return; }
-      if (Math.abs(dx) > 100) {
-        card.style.transition = "transform .25s ease-in";
-        card.style.transform = `translateX(${dx > 0 ? 140 : -140}vw) rotate(${dx > 0 ? 20 : -20}deg)`;
-        const r = dx > 0 ? 2 : 0;
-        if (!sess.flipped) sess.flipped = true; // 未翻面直接滑，按评分处理
-        setTimeout(() => rate(r), 180);
+      if (Math.abs(dx) > 100 || (Math.abs(vx) > 0.6 && Math.abs(dx) > 30)) {
+        const dirn = dx > 0 ? 1 : -1;
+        const r = dirn > 0 ? 2 : 0;
+        if (!sess.flipped) sess.flipped = true; // 没翻面直接滑，按评分处理
+        if (card.animate && App.motion) {
+          card.style.transition = "none";
+          const w = innerWidth;
+          card.animate([{ transform: card.style.transform }, { transform: `translate3d(${dirn * w * 1.1}px, ${dy * 0.3 + 40}px, 0) rotate(${dirn * 28}deg)` }],
+            { duration: Math.max(180, 380 - Math.abs(vx) * 120), easing: "cubic-bezier(.3, .5, .6, 1)", fill: "forwards" }).finished.then(() => rate(r), () => rate(r));
+        } else rate(r);
       } else {
-        card.style.transform = ""; hl.style.opacity = 0; hr.style.opacity = 0;
+        card.style.transform = ""; hl.style.opacity = 0; hr.style.opacity = 0; tint.style.opacity = 0;
       }
     };
     card.addEventListener("pointerup", end);
@@ -287,12 +303,21 @@
         else if (act === "quit") { if (sess && sess.i > 0) { sess.queue = sess.queue.slice(0, sess.i); sess.total = sess.i; } else sess = null; App.rerender(); }
         else if (act === "again") { sess = null; start(); }
         else if (act === "setup") { sess = null; App.rerender(); }
-        else if (act === "star") { const id = sess.queue[sess.i]; const on = App.toggleStar(id); b.classList.toggle("on", on); }
+        else if (act === "star") { const id = sess.queue[sess.i]; const on = App.toggleStar(id); b.classList.toggle("on", on); b.innerHTML = on ? icon.starFill : icon.star; }
       });
       const sel = root.querySelector("select[data-opt]");
       sel && sel.addEventListener("change", () => { setOpt("art", sel.value); const o = opts(); o.art = sel.value; App.pref("cards", o); App.rerender(true); });
       const card = root.querySelector("#fcard");
       card && bindSwipe(card);
+      if (card && anim && App.motion && card.animate) {
+        if (anim === "flip") card.animate([{ transform: "rotateY(-90deg) scale(.97)" }, { transform: "none" }], { duration: 620, easing: App.SPRING_SOFT });
+        else card.animate([{ transform: "translate3d(0, 26px, 0) scale(.9)", opacity: .4 }, { transform: "none", opacity: 1 }], { duration: 620, easing: App.SPRING_SOFT });
+      }
+      anim = null;
+      const sm = root.querySelector("[data-celebrate='1']");
+      if (sm) setTimeout(() => App.confetti(), 250);
+      const det = root.querySelector(".setup-opts");
+      det && det.addEventListener("toggle", () => { if (!matchMedia("(min-width: 1001px)").matches) App.S.prefs.cardsOpen = det.open; });
     },
     leave() { App.tts.stop(); }
   };

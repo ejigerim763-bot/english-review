@@ -1,4 +1,4 @@
-/* 学习内容：段落大意、重点句、短语结构、阅读题、写作题。
+/* 学习内容：段落大意、重点句、短语结构、阅读题。
  * 重点句 en 必须与原文完全一致（不含 ** 与注释标记）。
  */
 window.STUDY = {
@@ -331,22 +331,12 @@ window.STUDY = {
     {a: "u8b", q: "What is the author's conclusion?", o: ["We are slaves of our DNA and can do nothing about it.", "Knowing the genetic basis of our behaviors can help us control them and be more understanding.", "Science has nothing to tell us about human behavior.", "We should blame others for their negative behaviors."], r: 1, why: "第 10 段：Knowing the genetic basis of our negative behaviors should put us in a better position to control or remedy them… should lead to more empathy and compassion."}
   ],
 
-  /* 写作：结合单元主题 */
-  writing: [
-    {u: 5, title: "The Book That Shaped Me", prompt: "Write an essay of at least 120 words. Describe a book or story that has shaped you, and explain how it helped you understand yourself or others.", zh: "写一本塑造了你的书或一个故事，说明它如何帮助你理解自己或他人。", outline: ["开头：点出这本书 / 故事，以及它对你的总体影响", "主体：讲一个具体情节或阅读经历，说明它改变了你的哪种想法或情绪", "结尾：呼应主题，说说阅读的力量"], ex: ["have a profound influence on", "give me an insight into", "help me better understand", "reflect on", "ease stress", "become more empathetic", "be worth reading", "It is no coincidence that"]},
-    {u: 5, title: "Should We Welcome Internet Slang?", prompt: "Write an essay of at least 120 words. Some people think Internet slang is destroying language, while others think it makes language more lively. What is your opinion?", zh: "有人认为网络用语在破坏语言，也有人认为它让语言更有活力。谈谈你的看法。", outline: ["开头：引出网络用语的流行，亮明观点", "主体：两三条理由，各配一个例子（如 selfie、LOL）", "结尾：总结观点，提出合理建议"], ex: ["be prevalent among young people", "blur the distinction between", "be traced back to", "keep up with", "impose… on others", "not so much A as B", "there's no denying that", "adapt… to"]},
-    {u: 6, title: "What My Food Says About Me", prompt: "Write an essay of at least 120 words. The food we eat can tell the story of who we are. Choose a dish or a food habit and explain what it reveals about you, your family or your hometown.", zh: "我们吃的食物讲述了我们是谁。选一道菜或一种饮食习惯，说明它反映了你、你的家庭或家乡的什么。", outline: ["开头：介绍这道菜 / 这种饮食习惯", "主体：它的来历、与你的故事，以及它体现的价值（节俭、乡情、创造力…）", "结尾：回到「食物即身份」的主题"], ex: ["originate from", "a symbol of", "a reminder of home", "take… for granted", "at my disposal", "be popular with", "have a far-reaching influence on", "one meal at a time"]},
-    {u: 7, title: "Let There Be Dark", prompt: "Write an essay of at least 120 words. Light pollution is growing in many cities. Explain why darkness matters and suggest what cities and individuals can do.", zh: "很多城市的光污染日益严重。说明黑暗为什么重要，并就城市和个人可以做什么提出建议。", outline: ["开头：描述城市夜晚灯火通明的现象", "主体：黑暗对人（睡眠）、动物（迁徙、栖息地）和心灵（独处）的价值", "结尾：提出两三条可行措施"], ex: ["matter to", "depend on", "disturb the habitat of", "migrate at night", "save energy", "give people a chance to", "phase out", "backfire against"]},
-    {u: 8, title: "Can AI Replace Human Artists?", prompt: "Write an essay of at least 120 words. Some people believe that AI will one day replace human musicians and artists. Do you agree? Give your reasons.", zh: "有人认为 AI 终将取代人类音乐家和艺术家。你同意吗？说明理由。", outline: ["开头：AI 创作越来越常见，亮明观点", "主体：从短期与长期、情感与创造力等角度论证", "结尾：总结，并说明人类艺术的独特价值"], ex: ["in the short term", "in the long run", "It is generally agreed that", "be unlikely to", "catch on", "stand a chance of", "be destined to", "put us in a better position to"]}
-  ],
-
   examParts: [
     {id: "p1", part: "Part I", name: "复合式听写", w: 10, scope: "Book II 视听说 Unit 5–7", desc: "听课文段落，填出被挖掉的加粗词；或整句听写"},
     {id: "p2", part: "Part II", name: "词汇与结构", w: 15, scope: "Book II Unit 5–7 20 题，Book I Unit 5–8 10 题，来自词表", desc: "原文句子挖空，四选一"},
     {id: "p3", part: "Part III", name: "翻译", w: 10, scope: "短句翻译，Book II Unit 5–7", desc: "看中文写英文，对照重点句与关键结构"},
     {id: "p4", part: "Part IV", name: "句子填空", w: 10, scope: "给首字母和中文，Book II Unit 5–7 10 题，Book I Unit 5–8 10 题", desc: "根据首字母和中文写出单词"},
     {id: "p5", part: "Part V", name: "选词填空", w: 10, scope: "15 选 10，不用变形，Book II Unit 5–7 课文", desc: "课文段落挖 10 空，词库 15 个"},
-    {id: "p6", part: "Part VI", name: "阅读理解", w: 5, scope: "Multiple choice", desc: "每篇课文 2–4 道理解题，附原文依据"},
-    {id: "p7", part: "Part VII", name: "写作", w: 15, scope: "Writing", desc: "单元主题写作，计时、字数统计、课文表达提示"}
+    {id: "p6", part: "Part VI", name: "阅读理解", w: 5, scope: "Multiple choice", desc: "每篇课文 2–4 道理解题，附原文依据"}
   ]
 };

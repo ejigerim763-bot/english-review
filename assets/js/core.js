@@ -14,23 +14,61 @@
   const todayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   Object.assign(App, { $, $$, esc, shuffle, sample, DAY, pad, todayKey });
 
+  /* ---------- 动效 ---------- */
+  const mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  Object.defineProperty(App, "motion", { get: () => !mqReduce.matches });
+  const hasLinear = window.CSS && CSS.supports && CSS.supports("transition-timing-function", "linear(0, 1)");
+  // 弹簧曲线（阻尼约 0.45），不支持 linear() 的浏览器退回贝塞尔
+  App.SPRING = hasLinear ? "linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)" : "cubic-bezier(.34, 1.56, .64, 1)";
+  App.SPRING_SOFT = hasLinear ? "linear(0, 0.007, 0.029 2.2%, 0.118 4.7%, 0.625 14.4%, 0.826 19%, 0.902, 0.957, 0.997 28.5%, 1.024, 1.036 36.3%, 1.041 39.8%, 1.032 46.5%, 1.003 63.5%, 0.997 71.9%, 1)" : "cubic-bezier(.22, 1.2, .36, 1)";
+  App.EASE_OUT = "cubic-bezier(.16, 1, .3, 1)";
+
+  // 小礼花：做完一组、全对时用
+  App.confetti = (x, y) => {
+    if (!App.motion) return;
+    const c = document.createElement("canvas");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.className = "confetti"; c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+    document.body.appendChild(c);
+    const g = c.getContext("2d"); g.scale(dpr, dpr);
+    const cs = getComputedStyle(document.documentElement);
+    const cols = ["--hl", "--blue", "--coral", "--green"].map((k) => cs.getPropertyValue(k).trim() || "#FFE14D");
+    const ox = x == null ? innerWidth / 2 : x, oy = y == null ? innerHeight * 0.38 : y;
+    const P = Array.from({ length: 90 }, () => {
+      const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9;
+      return { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[(Math.random() * cols.length) | 0] };
+    });
+    const t0 = performance.now();
+    (function frame(t) {
+      const k = (t - t0) / 1600;
+      g.clearRect(0, 0, innerWidth, innerHeight);
+      P.forEach((p) => {
+        p.vy += 0.32; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        g.save(); g.globalAlpha = Math.max(0, 1 - k * k); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore();
+      });
+      if (k < 1) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  };
+
+  // 图标：Phosphor Icons（MIT），路径数据在 data/icons.js
+  const ICONS = window.ICONS || {};
+  const ic = (name, cls = "") => {
+    const d = ICONS[name];
+    return d ? `<svg class="ic ${cls}" viewBox="0 0 256 256" aria-hidden="true"><path d="${d}"/></svg>` : "";
+  };
+  App.ic = ic;
   App.icon = {
-    speak: '<svg viewBox="0 0 24 24"><path d="M11 5 6.5 8.8H3.5v6.4h3L11 19z"/><path d="M15.3 9a4.2 4.2 0 0 1 0 6M18.2 6.3a8 8 0 0 1 0 11.4"/></svg>',
-    star: '<svg viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
-    left: '<svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg>',
-    right: '<svg viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></svg>',
-    check: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
-    x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
-    stop: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>',
-    redo: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4.5v4h4"/></svg>',
-    ext: '<svg viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M10 5.5H6A1.5 1.5 0 0 0 4.5 7v11A1.5 1.5 0 0 0 6 19.5h11a1.5 1.5 0 0 0 1.5-1.5v-4"/></svg>',
-    book: '<svg viewBox="0 0 24 24"><path d="M3 5.5h5.5A3.5 3.5 0 0 1 12 9v11a2.8 2.8 0 0 0-2.8-2.8H3zM21 5.5h-5.5A3.5 3.5 0 0 0 12 9v11a2.8 2.8 0 0 1 2.8-2.8H21z"/></svg>',
-    edit: '<svg viewBox="0 0 24 24"><path d="M4.5 19.5h4l10-10a2.8 2.8 0 0 0-4-4l-10 10z"/></svg>',
-    eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
-    trash: '<svg viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13"/></svg>',
-    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
-    spark: '<svg viewBox="0 0 24 24"><path d="M12 3.5 13.9 10.1 20.5 12l-6.6 1.9L12 20.5l-1.9-6.6L3.5 12l6.6-1.9z"/></svg>'
+    speak: ic("speaker-high"), star: ic("star"), starFill: ic("star-fill"), left: ic("caret-left"), right: ic("caret-right"),
+    down: ic("caret-down"), check: ic("check"), x: ic("x"), play: ic("play-fill"), pause: ic("pause-fill"), stop: ic("pause-fill"),
+    redo: ic("arrow-counter-clockwise"), ext: ic("arrow-square-out"), book: ic("book-open-text"), edit: ic("pencil-simple"),
+    eye: ic("eye"), eyeOff: ic("eye-slash"), trash: ic("trash"), plus: ic("plus"), spark: ic("sparkle-fill"),
+    prev: ic("skip-back-fill"), next: ic("skip-forward-fill"), headphones: ic("headphones"), cal: ic("calendar-dots"),
+    clock: ic("clock"), fire: ic("fire-fill"), target: ic("target"), bolt: ic("lightning-fill"), note: ic("notebook"),
+    gear: ic("gear-six"), arrow: ic("arrow-right"), shuffle: ic("shuffle"), ear: ic("ear"), translate: ic("translate"),
+    aa: ic("text-aa"), list: ic("list-checks"), hl: ic("highlighter-fill"), info: ic("info"), flag: ic("flag"),
+    trophy: ic("trophy"), wave: ic("waveform"), download: ic("download-simple"), upload: ic("upload-simple"),
+    bookmark: ic("book-bookmark"), ok: ic("check-circle-fill"), no: ic("x-circle-fill"), bulb: ic("lightbulb"),
+    copy: ic("copy"), sliders: ic("sliders-horizontal"), cards: ic("cards"), sun: ic("sun"), moon: ic("moon")
   };
 
   /* ---------- 存储 ---------- */
@@ -38,7 +76,7 @@
   const defaults = () => ({
     quiz: "2026-12-16T08:00",
     theme: "auto",
-    rate: 0.92,
+    rate: 1,
     voice: "",
     cards: {},
     read: {},
@@ -242,57 +280,129 @@
     App.save();
   };
 
-  /* ---------- 朗读 ---------- */
+  /* ---------- 朗读 ----------
+   * 1. 预生成的课文朗读（assets/audio，Kokoro-82M）：iPhone 静音键打开也能响，离线可用
+   * 2. 单词不在里面时，用有道词典的真人发音
+   * 3. 都不行才退回系统语音（部分安卓、微信内置浏览器没有英文语音）
+   */
+  const AUD = new Set(String(window.AUDIO || "").split(" ").filter(Boolean));
+  function audioKey(t) {
+    t = String(t).replace(/\s+/g, " ").trim().toLowerCase();
+    let h = 0x811c9dc5;
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
+  App.audioKey = audioKey;
+  const clipUrl = (k) => "assets/audio/" + k + ".mp3";
+  App.audioUrls = () => Array.from(AUD).map(clipUrl);
+
   const synth = window.speechSynthesis;
-  const tts = (App.tts = { ok: !!synth && typeof SpeechSynthesisUtterance !== "undefined", busy: false });
+  const tts = (App.tts = { ok: !!synth && typeof SpeechSynthesisUtterance !== "undefined", busy: false, idx: 0, count: 0, clips: AUD.size });
   let voices = [];
-  function loadVoices() { if (!tts.ok) return; voices = synth.getVoices().filter((v) => /^en[-_]/i.test(v.lang)); }
+  function loadVoices() { if (!tts.ok) return; try { voices = synth.getVoices().filter((v) => /^en[-_]/i.test(v.lang)); } catch (e) { voices = []; } }
   if (tts.ok) { loadVoices(); synth.addEventListener && synth.addEventListener("voiceschanged", loadVoices); }
   tts.voices = () => voices;
   function pickVoice() {
     if (App.S.voice) { const v = voices.find((x) => x.name === App.S.voice); if (v) return v; }
-    const pref = [/Samantha/, /Google US English/, /Microsoft (Aria|Jenny|Guy).*Online/, /Microsoft (Aria|Jenny|Zira)/, /en-US/i];
+    const pref = [/Samantha/, /Google US English/, /Microsoft (Aria|Jenny|Ava|Guy).*Online/, /Microsoft (Aria|Jenny|Zira)/, /en-US/i];
     for (const r of pref) { const v = voices.find((x) => r.test(x.name) || r.test(x.lang)); if (v) return v; }
     return voices[0];
   }
-  let audio = null, seq = 0;
-  tts.stop = () => { seq++; if (tts.ok) synth.cancel(); if (audio) { audio.pause(); audio = null; } tts.busy = false; };
+
+  // 只用一个 <audio>：iOS 上第一次在点击里播放后，后面换句子也能接着播
+  const el = new Audio();
+  el.preload = "auto";
+  el.setAttribute("playsinline", "");
+  let seq = 0, plan = null, keepU = [];
+  const rate = () => Math.max(0.5, Math.min(1.5, +App.S.rate || 1));
+  function finish(my) { if (my !== seq) return; const p = plan; plan = null; tts.busy = false; p && p.opt.onend && p.opt.onend(); }
+  function playAt(my, i) {
+    if (my !== seq || !plan) return;
+    if (i >= plan.parts.length) return finish(my);
+    plan.i = i; tts.idx = i;
+    const part = plan.parts[i];
+    plan.opt.onsent && plan.opt.onsent(i, plan.parts.length, part);
+    if (part.url) {
+      el.onended = () => playAt(my, i + 1);
+      el.onerror = () => { if (my !== seq) return; if (part.fallback) { part.url = null; playAt(my, i); } else playAt(my, i + 1); };
+      el.src = part.url;
+      el.defaultPlaybackRate = el.playbackRate = rate();
+      const pr = el.play();
+      pr && pr.catch((err) => {
+        if (my !== seq) return;
+        if (err && err.name === "NotAllowedError") { finish(my); App.toast("点一下播放按钮开始朗读"); }
+        else if (part.fallback) { part.url = null; playAt(my, i); }
+        else playAt(my, i + 1);
+      });
+      const nx = plan.parts[i + 1];
+      if (nx && nx.url && window.fetch) fetch(nx.url).catch(() => {});
+    } else speakSynth(my, part.text, () => playAt(my, i + 1));
+  }
+  function speakSynth(my, text, next) {
+    if (!tts.ok) { App.toast("这台设备没有英文语音，换 Safari 或 Chrome 试试"); return finish(my); }
+    const voice = pickVoice();
+    const chunks = text.length > 180 ? sentences(text).map((x) => x.text) : [text];
+    let j = 0;
+    const go = () => {
+      if (my !== seq) return;
+      if (j >= chunks.length) return next();
+      const u = new SpeechSynthesisUtterance(chunks[j++]);
+      u.lang = (voice && voice.lang) || "en-US";
+      if (voice) u.voice = voice;
+      u.rate = rate() * 0.92;
+      u.onend = go; u.onerror = go;
+      keepU.push(u); if (keepU.length > 20) keepU.shift(); // Chrome 会回收未引用的语句，导致 onend 不触发
+      synth.speak(u);
+      if (synth.paused) synth.resume();
+    };
+    go();
+  }
+  // 把一段文字拆成能播放的片段：整句有音频就用整句，否则按句子拆
+  function partsOf(text) {
+    const t = String(text).trim();
+    if (AUD.has(audioKey(t))) return [{ text: t, url: clipUrl(audioKey(t)) }];
+    const ss = sentences(t).map((x) => x.text);
+    if (ss.length > 1 && ss.every((x) => AUD.has(audioKey(x)))) return ss.map((x) => ({ text: x, url: clipUrl(audioKey(x)) }));
+    if (/^[A-Za-z][A-Za-z'’-]*$/.test(t)) return [{ text: t, url: "https://dict.youdao.com/dictvoice?type=2&audio=" + encodeURIComponent(t), fallback: true }];
+    return ss.length ? ss.map((x) => (AUD.has(audioKey(x)) ? { text: x, url: clipUrl(audioKey(x)) } : { text: x })) : [{ text: t }];
+  }
+  tts.has = (text) => partsOf(text).every((p) => p.url && !p.fallback);
+  tts.stop = () => {
+    seq++;
+    const p = plan; plan = null;
+    try { el.pause(); } catch (e) {}
+    el.onended = el.onerror = null;
+    if (tts.ok && (synth.speaking || synth.pending)) synth.cancel();
+    tts.busy = false;
+    p && p.opt.onstop && p.opt.onstop();
+  };
   tts.speak = (text, opt = {}) => {
     tts.stop();
     const my = ++seq;
-    const done = () => { if (my === seq) { tts.busy = false; opt.onend && opt.onend(); } };
-    tts.busy = true;
-    if (!tts.ok) {
-      // 没有系统语音时，用有道在线发音兜底
-      audio = new Audio("https://dict.youdao.com/dictvoice?type=2&audio=" + encodeURIComponent(text.slice(0, 400)));
-      audio.playbackRate = Math.max(.5, Math.min(1.5, opt.rate || App.S.rate));
-      audio.onended = done; audio.onerror = () => { done(); App.toast("当前浏览器无法朗读，换 Safari 或 Chrome 试试"); };
-      audio.play().catch(() => { done(); App.toast("当前浏览器无法朗读，换 Safari 或 Chrome 试试"); });
-      return;
-    }
-    // 长文本按句子排队，避免部分浏览器 15 秒截断
-    const parts = text.length > 160 ? sentences(text).map((s) => s.text) : [text];
-    const voice = pickVoice();
-    let i = 0;
-    const next = () => {
-      if (my !== seq) return;
-      if (i >= parts.length) return done();
-      const u = new SpeechSynthesisUtterance(parts[i++]);
-      u.lang = (voice && voice.lang) || "en-US";
-      if (voice) u.voice = voice;
-      u.rate = opt.rate || App.S.rate;
-      u.onend = next; u.onerror = next;
-      synth.speak(u);
-    };
-    next();
+    plan = { parts: partsOf(text), opt, i: 0 };
+    tts.busy = true; tts.count = plan.parts.length;
+    playAt(my, opt.start || 0);
+  };
+  // 句子间跳转（听写用）
+  tts.jump = (d) => {
+    if (!plan) return false;
+    const p = plan, i = Math.max(0, Math.min(p.parts.length - 1, p.i + d));
+    const my = ++seq;
+    try { el.pause(); } catch (e) {}
+    if (tts.ok && (synth.speaking || synth.pending)) synth.cancel();
+    plan = p; tts.busy = true;
+    playAt(my, i);
+    return true;
   };
 
   /* ---------- 提示 ---------- */
   let toastT = 0;
-  App.toast = (msg) => {
-    const el = $("#toast");
-    el.textContent = msg; el.classList.add("show");
-    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2200);
+  App.toast = (msg, kind) => {
+    const t = $("#toast");
+    t.innerHTML = (kind === "ok" ? App.icon.ok : kind === "no" ? App.icon.no : "") + `<span>${esc(msg)}</span>`;
+    t.className = "toast " + (kind || "");
+    void t.offsetWidth; t.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2400);
   };
 
   /* ---------- 弹层 ---------- */
@@ -309,7 +419,7 @@
   };
   // 页内确认框：代替浏览器自带的 confirm（在微信等内置浏览器和嵌入页面里可能被拦截）
   App.ask = (msg, ok, fn, danger) => {
-    App.openSheet(`<div class="sh-word" id="sheet-title" style="font-family:var(--font-ui);font-size:22px;font-weight:740;line-height:1.35;padding-right:36px">${esc(msg)}</div>
+    App.openSheet(`<div class="sh-title" id="sheet-title">${esc(msg)}</div>
       <div class="sh-actions"><button class="btn ${danger ? "red" : "primary"}" data-ask-ok>${esc(ok)}</button><button class="btn ghost" data-close-sheet>取消</button></div>`, {
       mount(r) { r.querySelector("[data-ask-ok]").addEventListener("click", () => { App.closeSheet(); fn(); }); }
     });
@@ -349,7 +459,7 @@
       <div class="sh-zh">${esc(v.z)}</div>
       <div class="sh-actions" style="margin-top:14px">
         <button class="btn sm" data-say="${esc(v.head)}">${App.icon.speak}发音</button>
-        <button class="btn sm ${starred ? "amber" : ""}" data-star="${v.id}">${App.icon.star}${starred ? "已收藏" : "收藏"}</button>
+        <button class="btn sm ${starred ? "amber" : ""}" data-star="${v.id}">${starred ? App.icon.starFill : App.icon.star}${starred ? "已收藏" : "收藏"}</button>
         <a class="btn sm ghost" href="https://dict.youdao.com/result?word=${encodeURIComponent(v.head)}&lang=en" target="_blank" rel="noopener">${App.icon.ext}有道词典</a>
       </div>
       ${rows.length ? `<div class="sh-sec"><h4>用法</h4><dl class="kv">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl></div>` : ""}
@@ -419,7 +529,7 @@
       <div class="sh-sec"><h4>关键结构</h4><div class="chips">${s.k.map((k) => `<span class="tag hl">${esc(k)}</span>`).join("")}</div></div>
       <div class="sh-actions">
         <button class="btn sm" data-say="${esc(s.en)}">${App.icon.speak}朗读</button>
-        <button class="btn sm ${starred ? "amber" : ""}" data-star="${s.id}">${App.icon.star}${starred ? "已收藏" : "收藏"}</button>
+        <button class="btn sm ${starred ? "amber" : ""}" data-star="${s.id}">${starred ? App.icon.starFill : App.icon.star}${starred ? "已收藏" : "收藏"}</button>
         <a class="btn sm ghost" href="#/drill/p3">${App.icon.edit}练翻译</a>
       </div>
     `);
@@ -440,20 +550,35 @@
   // 按日历天数算：今天 12/8、考试 12/16 就是“还有 8 天”
   const calDays = (d) => { const a = new Date(d); a.setHours(0, 0, 0, 0); const b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((a - b) / DAY); };
   App.daysLeft = () => Math.max(0, calDays(App.quizDate()));
+  let lastTxt = "";
   function tick() {
-    const el = $("#cd-time"), btn = $("#countdown");
-    if (!el) return;
+    const box = $("#cd-time"), btn = $("#countdown");
+    if (!box) return;
     const ms = App.quizDate() - Date.now();
     const small = window.matchMedia("(max-width: 640px)").matches;
     let txt;
-    if (ms <= 0) { txt = "已开考"; btn.classList.add("calm"); }
+    if (ms <= 0) { txt = "已开考"; btn.classList.add("calm"); btn.classList.remove("urgent"); }
     else {
       const d = Math.floor(ms / DAY), h = Math.floor((ms % DAY) / 3600e3), m = Math.floor((ms % 3600e3) / 60e3), s = Math.floor((ms % 60e3) / 1000);
-      btn.classList.toggle("calm", d >= 7);
-      if (d > 0) txt = small ? `${d} 天 ${pad(h)}:${pad(m)}` : `${d} 天 ${pad(h)}:${pad(m)}:${pad(s)}`;
+      btn.classList.toggle("urgent", d < 3);
+      btn.classList.toggle("calm", d >= 10);
+      if (d > 0) txt = small ? `${d}天 ${pad(h)}:${pad(m)}` : `${d}天 ${pad(h)}:${pad(m)}:${pad(s)}`;
       else txt = `${pad(h)}:${pad(m)}:${pad(s)}`;
     }
-    el.textContent = txt;
+    if (txt === lastTxt) return;
+    const chars = Array.from(txt);
+    if (chars.length !== Array.from(lastTxt).length || !box.children.length) {
+      box.innerHTML = chars.map((c) => `<span class="${/\d/.test(c) ? "dg" : "sep"}">${esc(c)}</span>`).join("");
+    } else {
+      const old = Array.from(lastTxt);
+      chars.forEach((c, i) => {
+        if (c === old[i]) return;
+        const sp = box.children[i];
+        sp.textContent = c;
+        if (App.motion && sp.animate) sp.animate([{ transform: "translateY(40%)", opacity: .15 }, { transform: "none", opacity: 1 }], { duration: 380, easing: App.SPRING_SOFT });
+      });
+    }
+    lastTxt = txt;
   }
   App.tick = tick;
   App.fmtDate = (d) => `${d.getMonth() + 1} 月 ${d.getDate()} 日 ${["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()]}`;
@@ -463,7 +588,7 @@
     const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     App.openSheet(`
-      <div class="sh-word" id="sheet-title" style="font-family:var(--font-ui);font-size:26px;font-weight:740">Quiz 计划日</div>
+      <div class="sh-title" id="sheet-title">Quiz 计划日</div>
       <p class="muted" style="margin:6px 0 0">倒计时和每日任务量都按这个时间计算。</p>
       <div class="stack" style="margin-top:20px">
         <div class="field"><label for="qd">日期</label><input class="input" type="date" id="qd" value="${date}"></div>
@@ -496,13 +621,19 @@
     const close = t.closest("[data-close-sheet]");
     if (close) { App.closeSheet(); return; }
     const say = t.closest("[data-say]");
-    if (say) { e.preventDefault(); App.tts.speak(say.dataset.say); return; }
+    if (say) {
+      e.preventDefault();
+      $$(".saying").forEach((x) => x.classList.remove("saying"));
+      say.classList.add("saying");
+      App.tts.speak(say.dataset.say, { onend: () => say.classList.remove("saying"), onstop: () => say.classList.remove("saying") });
+      return;
+    }
     const star = t.closest("[data-star]");
     if (star) {
       e.preventDefault();
       const on = App.toggleStar(star.dataset.star);
       star.classList.toggle("amber", on);
-      star.innerHTML = App.icon.star + (on ? "已收藏" : "收藏");
+      star.innerHTML = (on ? App.icon.starFill : App.icon.star) + (on ? "已收藏" : "收藏");
       return;
     }
     const ks = t.closest("[data-ks]");

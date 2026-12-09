@@ -1,4 +1,4 @@
-/* 题型训练：Part I – VII */
+/* 题型训练：Part I – VI */
 (function () {
   "use strict";
   const { esc, icon, shuffle, sample } = App;
@@ -42,7 +42,7 @@
 
   function scopeHTML(pid) {
     const sc = scopeOf(pid);
-    return `<div class="scope"><span class="label">范围</span>${[5, 6, 7, 8].map((u) => `<button class="chip ${sc.includes(u) ? "on" : ""}" data-scope="${u}">Unit ${u}</button>`).join("")}</div>`;
+    return `<div class="scope"><span class="label">单元</span>${[5, 6, 7, 8].map((u) => `<button class="chip ${sc.includes(u) ? "on" : ""}" data-scope="${u}">Unit ${u}</button>`).join("")}</div>`;
   }
   function toggleScope(pid, u) {
     let sc = scopeOf(pid).slice();
@@ -56,15 +56,15 @@
     const p = partById[pid];
     return `<div class="drill-head">
       <a class="icon-btn" href="#/drill" aria-label="返回题型列表">${icon.left}</a>
-      <div class="h-l">${p.part} ${p.name}</div>
-      <span class="tag">${p.w}%</span>${extra}
+      <div class="dh-title"><small>${p.part}，占 ${p.w}%</small><h1>${p.name}</h1></div>${extra}
     </div>`;
   }
   function summaryHTML(pid, total, correct, wrongList) {
     const pct = total ? Math.round((correct / total) * 100) : 0;
-    return `<div class="summary glass">
+    return `<div class="summary card" data-celebrate="${total && correct / total >= 0.8 ? 1 : 0}">
+      <div class="trophy">${correct === total ? icon.trophy : icon.target}</div>
       <div class="muted">本组得分</div>
-      <div class="big">${correct}<span class="faint" style="font-size:28px"> / ${total}</span></div>
+      <div class="big">${correct}<small> / ${total}</small></div>
       <div class="muted">正确率 ${pct}%${correct === total ? "，全对" : "，错题已记进错题本"}</div>
       <div class="sh-actions" style="justify-content:center;margin-top:24px">
         <button class="btn primary" data-act="new">再来一组</button>
@@ -88,7 +88,7 @@
       const it = s.items[s.i], v = it.v, answered = it.pick != null;
       const atStart = v.ctx.i === 0;
       const lab = (o) => (atStart ? firstUpper(o.ans) : o.ans);
-      return `<div class="qcard glass">
+      return `<div class="qcard card">
         <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>Unit ${v.unit}</span></div>
         <div class="q-sent">${blankSentence(v, answered ? lab(v) : "")}</div>
         <div class="opts ${answered ? "done" : ""}">
@@ -98,7 +98,7 @@
           }).join("")}
         </div>
         ${answered ? `<div class="q-foot">
-          <span class="verdict ${it.pick === v.k ? "ok" : "no"}">${it.pick === v.k ? icon.check + "答对了" : icon.x + "答错了"}</span>
+          <span class="verdict ${it.pick === v.k ? "ok" : "no"}">${it.pick === v.k ? icon.ok + "答对了" : icon.no + "答错了"}</span>
           <span class="spacer"></span>
           <button class="btn sm" data-v="${esc(v.k)}">看 ${esc(v.head)} 的考点</button>
           <button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一题" : "看结果"}</button>
@@ -141,13 +141,13 @@
       const pre = v.ans[0];
       const startCap = i === 0;
       const state = it.ok == null ? "" : it.ok ? "ok" : "no";
-      return `<div class="qcard glass">
+      return `<div class="qcard card">
         <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>Unit ${v.unit}</span></div>
-        <div class="q-sent">${esc(t.slice(0, i))}<span class="inl ${state}"><span class="pre">${esc(startCap ? pre.toUpperCase() : pre)}</span><input id="p4in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" size="${Math.max(4, v.ans.length)}" value="${esc(it.val)}" ${it.ok != null ? "readonly" : ""} aria-label="填写单词"></span>${it.ok === false ? `<span class="inl-ans ans" style="color:var(--green);font-family:var(--font-ui);font-size:15px;font-weight:700;margin:0 4px">${esc(v.ans)}</span>` : ""}${esc(t.slice(i + n))}</div>
+        <div class="q-sent">${esc(t.slice(0, i))}<span class="inl ${state}"><span class="pre">${esc(startCap ? pre.toUpperCase() : pre)}</span><input id="p4in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" size="${Math.max(4, v.ans.length)}" value="${esc(it.val)}" ${it.ok != null ? "readonly" : ""} aria-label="填写单词"></span>${it.ok === false ? `<span class="ans-fix">${esc(v.ans)}</span>` : ""}${esc(t.slice(i + n))}</div>
         <div class="hintline"><span class="tag blue">中文</span><b>${esc(v.z)}</b><span class="faint">${esc(v.p)}</span>${s.showLen ? `<span class="tag">${v.ans.length} 个字母</span>` : ""}</div>
         <div class="q-foot">
           ${it.ok == null ? `<button class="btn sm ghost" data-act="len">${s.showLen ? "隐藏字母数" : "显示字母数"}</button><span class="spacer"></span><button class="btn sm" data-act="skip">不会，看答案</button><button class="btn primary" data-act="check">提交</button>`
-            : `<span class="verdict ${it.ok ? "ok" : "no"}">${it.ok ? icon.check + "拼写正确" : icon.x + "正确答案：" + esc(v.ans)}</span><span class="spacer"></span><button class="btn sm" data-v="${esc(v.k)}">看考点</button><button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一题" : "看结果"}</button>`}
+            : `<span class="verdict ${it.ok ? "ok" : "no"}">${it.ok ? icon.ok + "拼写正确" : icon.no + "正确答案：" + esc(v.ans)}</span><span class="spacer"></span><button class="btn sm" data-v="${esc(v.k)}">看考点</button><button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一题" : "看结果"}</button>`}
         </div>
         ${it.ok != null && v.f ? `<div class="explain">词族：${esc(v.f)}</div>` : ""}
       </div>`;
@@ -200,7 +200,7 @@
           <p class="faint small" style="margin:8px 0 0">实词覆盖 ${hit} / ${tot}，仅供参考，意思对、结构用上就算对。</p></div>
           <div class="sh-sec"><h4>关键结构</h4><div class="chips">${x.k.map((k) => `<span class="tag hl">${esc(k)}</span>`).join("")}</div></div>`;
       }
-      return `<div class="qcard glass">
+      return `<div class="qcard card">
         <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>Unit ${x.unit}</span></div>
         <div class="q-zh">${esc(x.zh)}</div>
         ${it.hint && !it.shown ? `<div class="chips" style="margin-top:14px">${x.k.map((k) => `<span class="tag hl">${esc(k)}</span>`).join("")}</div>` : ""}
@@ -209,7 +209,7 @@
         <div class="q-foot">
           ${!it.shown ? `<button class="btn sm ghost" data-act="hint">${it.hint ? "收起提示" : "提示：关键结构"}</button><span class="spacer"></span><button class="btn primary" data-act="show">对照参考译文</button>`
             : it.self == null ? `<span class="muted small">自己判断一下：</span><span class="spacer"></span><button class="btn red" data-self="0">还要再练</button><button class="btn blue" data-self="1">基本写对了</button>`
-            : `<span class="verdict ${it.self ? "ok" : "no"}">${it.self ? icon.check + "记为正确" : icon.x + "已加入错题本"}</span><span class="spacer"></span><button class="btn sm" data-say="${esc(x.en)}">${icon.speak}朗读</button><button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一句" : "看结果"}</button>`}
+            : `<span class="verdict ${it.self ? "ok" : "no"}">${it.self ? icon.ok + "记为正确" : icon.no + "已加入错题本"}</span><span class="spacer"></span><button class="btn sm" data-say="${esc(x.en)}">${icon.speak}朗读</button><button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一句" : "看结果"}</button>`}
         </div>
       </div>`;
     },
@@ -260,7 +260,7 @@
       return null;
     },
     render(s) {
-      if (!s) return `<div class="empty glass">这个范围里的课文凑不出 10 个空，换个单元试试。</div>`;
+      if (!s) return `<div class="empty card">这个范围里的课文凑不出 10 个空，换个单元试试。</div>`;
       let bi = 0;
       const blankIdx = new Map(s.blanks.map((b, i) => [b.k, i]));
       const body = s.paras.map((p) => {
@@ -286,7 +286,7 @@
       const usedSet = new Set(s.fills.filter((x) => x != null));
       const correct = s.done ? s.fills.filter((f, i) => f != null && s.bank[f].ans === s.blanks[i].ans).length : 0;
       return `
-        <div class="qcard glass">
+        <div class="qcard card">
           <div class="q-meta"><span>出自 Unit ${s.a.unit} / ${esc(s.a.title)}，第 ${s.paras[0].n}${s.paras.length > 1 ? "–" + s.paras[s.paras.length - 1].n : ""} 段</span></div>
           <div class="cloze-text">${body}</div>
           ${s.done ? `<div class="q-foot"><span class="verdict ${correct === 10 ? "ok" : "no"}">得分 ${correct} / 10</span><span class="spacer"></span><button class="btn primary" data-act="new">换一篇</button></div>` :
@@ -360,14 +360,19 @@
     },
     render(s) {
       const playing = App.tts.busy;
+      const n = s.mode === "sent" ? App.sentencesOf(s.s.en).length : s.p.sents.length;
       const top = `
         <div class="listen">
-          <button class="play" data-act="play" aria-label="${playing ? "停止" : "播放"}">${playing ? icon.stop : icon.play}</button>
+          <div class="player">
+            ${n > 1 ? `<button class="icon-btn" data-act="prevS" aria-label="上一句">${icon.prev}</button>` : ""}
+            <button class="play ${playing ? "on" : ""}" data-act="play" aria-label="${playing ? "暂停" : "播放"}">${playing ? icon.pause : icon.play}</button>
+            ${n > 1 ? `<button class="icon-btn" data-act="nextS" aria-label="下一句">${icon.next}</button>` : ""}
+          </div>
           <div class="grow">
             <div class="h-m">${s.mode === "sent" ? "听一句，整句写下来" : "听整段，填出空格里的词"}</div>
-            <div class="faint small">已播放 <span id="p1plays">${s.plays}</span> 次。真题音频出自视听说教材，这里用课文朗读练「听音拼写」。</div>
+            <div class="faint small"><span id="p1pos">${n > 1 ? `共 ${n} 句，可以逐句重听` : "可以反复听"}</span>，已播放 <span id="p1plays">${s.plays}</span> 次</div>
           </div>
-          <label class="rate-ctl">语速 <input type="range" min="0.6" max="1.2" step="0.05" value="${App.S.rate}" data-act="rate" aria-label="语速"><span class="num">${(+App.S.rate).toFixed(2)}</span></label>
+          <label class="rate-ctl">语速 <input type="range" min="0.6" max="1.4" step="0.05" value="${App.S.rate}" data-act="rate" aria-label="语速"><span class="num">${(+App.S.rate).toFixed(2)}×</span></label>
         </div>`;
       if (s.mode === "sent") {
         let res = "";
@@ -377,7 +382,7 @@
           res = `<div class="sh-sec"><h4>对照（绿色写对，红色漏写或拼错，灰色多写）</h4><div class="diff">${d.out.map(([c, w]) => `<span class="${c}">${esc(w)}</span>`).join(" ")}</div>
             <p class="muted small" style="margin:10px 0 0">写对 ${d.hit} / ${tot} 个词。${esc(s.s.zh)}</p></div>`;
         }
-        return `<div class="qcard glass">${top}
+        return `<div class="qcard card">${top}
           <textarea class="textarea serif" id="p1in" style="font-size:18px" placeholder="边听边写，可以多播几遍" ${s.done ? "readonly" : ""}>${esc(s.val)}</textarea>
           ${res}
           <div class="q-foot"><span class="spacer"></span>${s.done ? `<button class="btn primary" data-act="new">下一句</button>` : `<button class="btn primary" data-act="submit">提交</button>`}</div>
@@ -394,13 +399,13 @@
             const v = s.blanks[i];
             let cls = "";
             if (s.done) cls = s.vals[i].trim().toLowerCase() === v.ans.toLowerCase() ? "ok" : "no";
-            return `<span class="inl ${cls}"><span class="pre">${i + 1}</span><input data-i="${i}" size="${Math.max(5, v.ans.length)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.vals[i])}" ${s.done ? "readonly" : ""} aria-label="第 ${i + 1} 空"></span>${s.done && cls === "no" ? `<span class="ans" style="color:var(--green);font-family:var(--font-ui);font-size:14px;font-weight:700;margin-right:4px">${esc(v.ans)}</span>` : ""}`;
+            return `<span class="inl ${cls}"><span class="pre">${i + 1}</span><input data-i="${i}" size="${Math.max(5, v.ans.length)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.vals[i])}" ${s.done ? "readonly" : ""} aria-label="第 ${i + 1} 空"></span>${s.done && cls === "no" ? `<span class="ans-fix">${esc(v.ans)}</span>` : ""}`;
           }
         }
         return esc(t.x);
       }).join("");
       const c = s.done ? s.blanks.filter((v, i) => s.vals[i].trim().toLowerCase() === v.ans.toLowerCase()).length : 0;
-      return `<div class="qcard glass">${top}
+      return `<div class="qcard card">${top}
         <div class="q-meta"><span>Unit ${s.a.unit} / ${esc(s.a.title)}，第 ${s.p.n} 段，共 ${s.blanks.length} 空</span></div>
         <div class="q-sent" style="font-size:19px;line-height:2.1">${body}</div>
         <div class="q-foot">${s.done ? `<span class="verdict ${c === s.blanks.length ? "ok" : "no"}">写对 ${c} / ${s.blanks.length}</span><span class="spacer"></span><button class="btn primary" data-act="new">换一段</button>`
@@ -412,17 +417,22 @@
       if (s.mode === "sent") { const el = document.getElementById("p1in"); if (el) s.val = el.value; }
       else document.querySelectorAll(".qcard input[data-i]").forEach((el) => { s.vals[+el.dataset.i] = el.value; });
     },
-    play(s) {
+    play(s, jump) {
       // 只更新按钮，不重绘，避免打断正在输入的空格
       const setBtn = (on) => {
         const b = document.querySelector(".listen .play");
-        if (b) { b.innerHTML = on ? icon.stop : icon.play; b.setAttribute("aria-label", on ? "停止" : "播放"); }
-        const n = document.getElementById("p1plays");
-        if (n) n.textContent = s.plays;
+        if (b) { b.innerHTML = on ? icon.pause : icon.play; b.classList.toggle("on", on); b.setAttribute("aria-label", on ? "暂停" : "播放"); }
+        const k = document.getElementById("p1plays");
+        if (k) k.textContent = s.plays;
       };
-      if (App.tts.busy) { App.tts.stop(); setBtn(false); return; }
+      const pos = (i, n) => { const el = document.getElementById("p1pos"); if (el && n > 1) el.textContent = `第 ${i + 1} / ${n} 句`; };
+      if (jump) {
+        if (App.tts.busy && App.tts.jump(jump)) return;
+        s.at = Math.max(0, (s.at || 0) + jump);
+      } else if (App.tts.busy) { App.tts.stop(); setBtn(false); return; }
       s.plays++;
-      App.tts.speak(s.mode === "sent" ? s.s.en : s.p.plain, { onend: () => setBtn(false) });
+      const text = s.mode === "sent" ? s.s.en : s.p.plain;
+      App.tts.speak(text, { start: Math.min(s.at || 0, App.sentencesOf(text).length - 1), onsent: (i, n) => { s.at = i; pos(i, n); }, onend: () => { s.at = 0; setBtn(false); }, onstop: () => setBtn(false) });
       setBtn(true);
     },
     submit(s) {
@@ -456,11 +466,11 @@
       const c = s.done ? s.qs.filter((q, i) => s.picks[i] === q.r).length : 0;
       return `
         <div class="chips" style="margin-bottom:16px">${App.arts.map((a) => `<button class="chip ${a.id === s.a.id ? "on" : ""}" data-art="${a.id}">U${a.unit} ${esc(a.title.length > 22 ? a.title.slice(0, 20) + "…" : a.title)}</button>`).join("")}</div>
-        <div class="passage glass">
+        <div class="passage card">
           <div class="row"><div class="grow"><div class="h-m serif">${esc(s.a.title)}</div><div class="faint small">${esc(s.a.zh)}</div></div><button class="btn sm ghost" data-act="toggle">${s.open ? "收起原文" : "展开原文"}</button></div>
           ${s.open ? `<div class="body" style="margin-top:14px">${s.a.paras.map((p) => `<p>${s.a.id === "u7a" ? "" : `<b>${p.n}</b>`}${esc(p.plain)}</p>`).join("")}</div>` : ""}
         </div>
-        <div class="qcard glass">
+        <div class="qcard card">
           ${s.qs.map((q, qi) => `<div class="rq">
             <div class="q"><span class="faint">${qi + 1}.</span> ${esc(q.q)}</div>
             <div class="opts ${s.done ? "done" : ""}">${q.o.map((o, j) => {
@@ -488,72 +498,22 @@
     }
   };
 
-  /* ================= Part VII 写作 ================= */
-  let timer = { left: 30 * 60, run: false, h: 0 };
-  const P7 = {
-    gen() { return { idx: +(App.pref("p7i") || 0), outline: false }; },
-    detect(ex, text) {
-      const t = text.toLowerCase();
-      const raw = ex.toLowerCase().replace(/…/g, " ").replace(/\b(sb\.|sth\.)/g, " ");
-      const keys = raw.split(/\s+/).filter((w) => w.length >= 4 && !["have", "that", "with", "into", "from", "been", "much", "more", "this", "them", "they", "help", "better"].includes(w));
-      if (!keys.length) return t.indexOf(raw.trim().split(/\s+/).slice(0, 3).join(" ")) >= 0;
-      return keys.every((k) => t.indexOf(k.replace(/[^a-z-]/g, "")) >= 0);
-    },
-    render(s) {
-      const W = window.STUDY.writing;
-      const w = W[s.idx];
-      const text = App.S.drafts[s.idx] || "";
-      return `
-        <div class="chips" style="margin-bottom:16px">${W.map((x, i) => `<button class="chip ${i === s.idx ? "on" : ""}" data-wi="${i}">Unit ${x.u}：${esc(x.title)}</button>`).join("")}</div>
-        <div class="write-grid">
-          <div>
-            <div class="panel glass" style="margin-bottom:14px">
-              <div class="h-m serif">${esc(w.title)}</div>
-              <p class="serif" style="margin:8px 0 0;font-size:17px;line-height:1.6">${esc(w.prompt)}</p>
-              <p class="muted small" style="margin:8px 0 0">${esc(w.zh)}</p>
-              ${s.outline ? `<ol style="margin:12px 0 0;padding-left:20px;line-height:1.7;color:var(--ink-2)">${w.outline.map((o) => `<li>${esc(o)}</li>`).join("")}</ol>` : ""}
-              <div class="row" style="margin-top:12px"><button class="btn sm ghost" data-act="outline">${s.outline ? "收起提纲" : "看写作提纲"}</button></div>
-            </div>
-            <textarea class="textarea write-area glass" id="p7in" placeholder="写在这里，会自动保存在本机">${esc(text)}</textarea>
-          </div>
-          <div class="panel glass">
-            <div class="muted small">计时（考场建议 30 分钟）</div>
-            <div class="row" style="margin:4px 0 12px"><span class="timer" id="p7t">${App.pad(Math.floor(timer.left / 60))}:${App.pad(timer.left % 60)}</span><span class="spacer"></span>
-              <button class="btn sm" data-act="timer">${timer.run ? "暂停" : "开始"}</button><button class="icon-btn" data-act="treset" aria-label="重置计时">${icon.redo}</button></div>
-            <div class="stack" id="p7checks"></div>
-            <div class="sh-sec"><h4>课文里的表达（点一下插入，用上的会变绿）</h4><div class="chips" id="p7ex">${w.ex.map((e) => `<button class="chip expr" data-ex="${esc(e)}">${esc(e)}</button>`).join("")}</div></div>
-            <div class="sh-actions"><button class="btn sm" data-act="copy">复制全文</button><button class="btn sm ghost red" data-act="wclear">清空</button></div>
-          </div>
-        </div>`;
-    },
-    refresh(s) {
-      const el = document.getElementById("p7in");
-      if (!el) return;
-      const text = el.value;
-      const w = window.STUDY.writing[s.idx];
-      const n = (text.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length;
-      const paras = text.split(/\n+/).filter((x) => x.trim()).length;
-      let used = 0;
-      document.querySelectorAll("#p7ex [data-ex]").forEach((b) => { const u = this.detect(b.dataset.ex, text); b.classList.toggle("used", u); if (u) used++; });
-      const chk = (ok, label) => `<div class="check ${ok ? "ok" : ""}"><i>${ok ? icon.check : ""}</i>${label}</div>`;
-      document.getElementById("p7checks").innerHTML =
-        chk(n >= 120, `字数 ${n} / 120`) + chk(paras >= 3, `分段 ${paras} / 3（开头、主体、结尾）`) + chk(used >= 3, `用上课文表达 ${used} / 3`);
-    }
-  };
-
   /* ================= 路由 ================= */
-  const MODS = { p1: P1, p2: P2, p3: P3, p4: P4, p5: P5, p6: P6, p7: P7 };
+  const MODS = { p1: P1, p2: P2, p3: P3, p4: P4, p5: P5, p6: P6 };
 
   function hubHTML() {
     return `
-      <div class="sec-head" style="margin-top:8px"><div><h1 class="h-l">题型训练</h1><p class="muted" style="margin:6px 0 0">按考试的七个部分来练，题目都从课文和加粗词里生成，每次都不一样。做错的自动进错题本。</p></div></div>
+      <div class="page-head"><h1 class="h-l">题型训练</h1><p>按考试的六个部分来练，题目从课文和加粗词里现场生成，每次都不一样。做错的自动进错题本。</p></div>
       <div class="drill-hub">
         ${PARTS.map((p) => {
           const d = App.S.drills[p.id];
-          return `<a class="drill-card glass" href="#/drill/${p.id}">
-            <div class="dc-top"><span class="dc-part">${p.part}</span><span class="dc-w">${p.w}<small>%</small></span></div>
-            <div><h3>${p.name}</h3><p>${esc(p.desc)}</p></div>
-            <div class="dc-foot"><span>${esc(p.scope)}</span><span>${d ? `已练 ${d.n} 组，正确率 ${d.q ? Math.round((d.c / d.q) * 100) : 0}%` : "还没练过"}</span></div>
+          return `<a class="drill-card card spec" href="#/drill/${p.id}">
+            <div class="dc-top"><span class="dc-num">${p.part.replace(/^Part\s+/, "")}</span><span class="dc-w">${p.w}<small>%</small></span></div>
+            <div class="dc-body">
+              <h3>${p.name}</h3>
+              <p>${esc(p.desc)}</p>
+              <div class="dc-foot"><span>${esc(p.scope)}</span>${d ? `<b>已练 ${d.n} 组，${d.q ? Math.round((d.c / d.q) * 100) : 0}%</b>` : `<span>还没练过</span>`}</div>
+            </div>
           </a>`;
         }).join("")}
       </div>`;
@@ -570,10 +530,10 @@
       if (query.from || query.a) history.replaceState(null, "", "#/drill/" + pid);
       const s = st[pid];
       let extra = "";
-      if (pid === "p1") extra = `<span class="spacer"></span><div class="seg"><button class="${s.mode === "para" ? "on" : ""}" data-mode="para">段落填空</button><button class="${s.mode === "sent" ? "on" : ""}" data-mode="sent">整句听写</button></div>`;
+      if (pid === "p1") extra = `<div class="seg"><button class="${s.mode === "para" ? "on" : ""}" data-mode="para">段落填空</button><button class="${s.mode === "sent" ? "on" : ""}" data-mode="sent">整句听写</button></div>`;
       if (pid === "p2" || pid === "p4") {
         const n = App.S.mistakes.filter((m) => m.p === pid).length;
-        if (n) extra = `<span class="spacer"></span><a class="btn sm ${s.from === "mistakes" ? "blue" : "ghost"}" href="#/drill/${pid}?from=mistakes">只练错题（${n}）</a>`;
+        if (n) extra = `<a class="btn sm ${s.from === "mistakes" ? "blue" : "ghost"}" href="#/drill/${pid}?from=mistakes">只练错题（${n}）</a>`;
       }
       const scoped = ["p1", "p2", "p3", "p4", "p5"].includes(pid) && s.from !== "mistakes";
       return `<div class="drill-page">${headHTML(pid, extra)}${scoped ? scopeHTML(pid) : ""}${M.render(s)}</div>`;
@@ -623,6 +583,8 @@
         if (pid === "p1") {
           M.sync(s());
           if (a === "play") return M.play(s());
+          if (a === "prevS") return M.play(s(), -1);
+          if (a === "nextS") return M.play(s(), 1);
           if (a === "submit") { M.submit(s()); return re(); }
         }
         if (pid === "p6") {
@@ -633,45 +595,15 @@
           if (a === "toggle") { s().open = !s().open; return re(); }
           if (a === "submit") { M.submit(s()); return re(); }
         }
-        if (pid === "p7") {
-          const wi = t.closest("[data-wi]");
-          if (wi) { App.pref("p7i", +wi.dataset.wi); st.p7 = M.gen(); return re(); }
-          const ex = t.closest("[data-ex]");
-          const ta = document.getElementById("p7in");
-          if (ex && ta) {
-            const v = ex.dataset.ex, p0 = ta.selectionStart ?? ta.value.length, p1 = ta.selectionEnd ?? p0;
-            const before = ta.value.slice(0, p0), sp = before && !/\s$/.test(before) ? " " : "";
-            ta.value = before + sp + v + " " + ta.value.slice(p1);
-            ta.focus(); const pos = (before + sp + v + " ").length; ta.setSelectionRange(pos, pos);
-            App.S.drafts[s().idx] = ta.value; App.save(); M.refresh(s());
-            return;
-          }
-          if (a === "outline") { s().outline = !s().outline; return re(); }
-          if (a === "timer") {
-            timer.run = !timer.run;
-            clearInterval(timer.h);
-            if (timer.run) timer.h = setInterval(() => {
-              timer.left = Math.max(0, timer.left - 1);
-              const el = document.getElementById("p7t");
-              if (el) el.textContent = `${App.pad(Math.floor(timer.left / 60))}:${App.pad(timer.left % 60)}`;
-              if (!timer.left) { clearInterval(timer.h); timer.run = false; App.toast("30 分钟到了，检查一遍拼写和时态"); }
-            }, 1000);
-            act.textContent = timer.run ? "暂停" : "开始";
-            return;
-          }
-          if (a === "treset") { clearInterval(timer.h); timer = { left: 30 * 60, run: false, h: 0 }; return re(); }
-          if (a === "copy") { const v = ta ? ta.value : ""; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => App.toast("已复制"), () => App.toast("复制失败，请手动选择文字")); return; }
-          if (a === "wclear") { const cur = s(); App.ask("清空这篇草稿？", "清空", () => { App.S.drafts[cur.idx] = ""; App.save(); re(); }, true); return; }
-        }
       });
       root.addEventListener("input", (e) => {
-        if (e.target.dataset.act === "rate") { App.S.rate = +e.target.value; App.save(); const sp = e.target.nextElementSibling; if (sp) sp.textContent = (+e.target.value).toFixed(2); return; }
-        if (pid === "p7" && e.target.id === "p7in") { App.S.drafts[s().idx] = e.target.value; App.save(); M.refresh(s()); }
+        if (e.target.dataset.act === "rate") { App.S.rate = +e.target.value; App.save(); const sp = e.target.nextElementSibling; if (sp) sp.textContent = (+e.target.value).toFixed(2) + "×"; return; }
         if (pid === "p1") M.sync(s());
         if (pid === "p3") M.sync(s());
       });
-      if (pid === "p7") M.refresh(s());
       if (M.after) M.after();
+      const party = root.querySelector("[data-celebrate='1']") || (st[pid] && st[pid].done && root.querySelector(".q-foot .verdict.ok"));
+      if (party && st[pid] && !st[pid]._party) { st[pid]._party = 1; setTimeout(() => App.confetti(), 200); }
       this._key = (e) => {
         if (App.sheetOpen) return;
         if (M.key) {
