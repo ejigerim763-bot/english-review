@@ -1,5 +1,5 @@
 /* 离线缓存：页面和脚本联网优先（保证拿到新版本），字体、图标、朗读音频缓存优先 */
-const VERSION = "hzd-v7-20261211";
+const VERSION = "hzd-v8-20261211";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "assets/css/style.css",

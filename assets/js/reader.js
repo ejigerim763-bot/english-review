@@ -31,16 +31,21 @@
   function paraHTML(a, p) {
     let vi = 0;
     const inR = (t, r) => t.s >= r.s && t.e <= r.e && !(t.s === t.e && t.s === r.e && t.t !== "fn");
-    let out = "", curK = null, curP = null;
+    let out = "", curK = null, curP = null, curS = -1;
+    const tagged = new Set();
     const closeP = () => { if (curP) { out += "</span>"; curP = null; } };
     const closeK = () => { closeP(); if (curK) { out += "</span>"; curK = null; } };
+    // 每一句包在 .sn 里（句子之间的空格算前一句），朗读时整句变亮、其他句变淡
+    const sentAt = (pos) => { let k = 0; p.sents.forEach((s, j) => { if (pos >= s.s) k = j; }); return k; };
     p.toks.forEach((t) => {
+      const si = sentAt(t.s);
+      if (si !== curS) { closeK(); if (curS >= 0) out += "</span>"; out += `<span class="sn" data-sn="${si}">`; curS = si; }
       const k = p.ks.find((r) => inR(t, r));
       const ph = p.ph.find((r) => inR(t, r));
       const kId = k ? k.id : null, pId = ph ? ph.id : null;
       if (kId !== curK) {
         closeK();
-        if (kId) { out += `<span class="ks" data-ks="${kId}"><button class="ks-tag" aria-label="重点句解析">${icon.star}</button>`; curK = kId; }
+        if (kId) { out += `<span class="ks" data-ks="${kId}">${tagged.has(kId) ? "" : `<button class="ks-tag" aria-label="重点句解析">${icon.star}</button>`}`; tagged.add(kId); curK = kId; }
       }
       if (pId !== curP) { closeP(); if (pId) { out += `<span class="ph" data-ph="${pId}">`; curP = pId; } }
       let h;
@@ -51,6 +56,7 @@
       out += t.it && t.t !== "fn" ? `<i>${h}</i>` : h;
     });
     closeK();
+    if (curS >= 0) out += "</span>";
     return out;
   }
 
@@ -140,27 +146,30 @@
     </div>`;
   }
 
-  // 朗读时把正在读的句子标出来（CSS Custom Highlight API；不支持的浏览器就不标）
-  const canHL = !!(window.CSS && CSS.highlights && window.Highlight);
-  function rangeFor(textEl, s, e) {
-    const walker = document.createTreeWalker(textEl, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest(".fn, .ks-tag") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
-    let pos = 0, n, r = document.createRange(), started = false;
-    while ((n = walker.nextNode())) {
-      const len = n.data.length;
-      if (!started && s < pos + len) { r.setStart(n, Math.max(0, s - pos)); started = true; }
-      if (started && e <= pos + len) { r.setEnd(n, Math.max(0, e - pos)); return r; }
-      pos += len;
-    }
-    return started ? r : null;
+  // 朗读时：正在读的句子亮、其他句子淡（直接切换类名，所有浏览器都立即重绘）
+  let userScrollT = 0;
+  const noteScroll = () => { userScrollT = Date.now(); };
+  function markSentence(textEl, i) {
+    if (!textEl || !textEl.isConnected) return;
+    const on = i != null && i >= 0;
+    let cur = null;
+    textEl.querySelectorAll(".sn").forEach((s) => { const hit = on && +s.dataset.sn === i; s.classList.toggle("on", hit); if (hit) cur = s; });
+    textEl.classList.toggle("reading", on && !!cur);
+    if (cur) follow(cur);
   }
-  function markSentence(textEl, p, i) {
-    if (!canHL) return;
-    if (i == null || !p.sents[i]) { CSS.highlights.delete("speaking"); CSS.highlights.delete("dimmed"); return; }
-    const sen = p.sents[i], L = p.plain.length;
-    const r = rangeFor(textEl, sen.s, sen.e);
-    if (r) CSS.highlights.set("speaking", new Highlight(r));
-    const dim = [sen.s > 0 && rangeFor(textEl, 0, sen.s), sen.e < L && rangeFor(textEl, sen.e, L)].filter(Boolean);
-    CSS.highlights.set("dimmed", new Highlight(...dim));
+  // 正在读的句子跑到屏幕外（被底栏挡住或滚上去了）就把它滚回来；刚手动滚过的不打扰
+  function follow(el) {
+    if (Date.now() - userScrollT < 2500) return;
+    const cs = getComputedStyle(document.documentElement);
+    const top = (parseFloat(cs.getPropertyValue("--top-h")) || 64) + 12;
+    const pager = document.querySelector(".reader .pager");
+    let bottom = innerHeight - (parseFloat(cs.getPropertyValue("--tab-space")) || 100);
+    if (pager) { const pt = pager.getBoundingClientRect().top; if (pt > top + 120) bottom = Math.min(bottom, pt); }
+    bottom -= 12;
+    const r = el.getBoundingClientRect();
+    if (r.top >= top && r.bottom <= bottom) return;
+    const dy = r.top < top || r.height > bottom - top ? r.top - top - 12 : r.bottom - bottom + 12;
+    window.scrollBy({ top: dy, behavior: App.motion ? "smooth" : "auto" });
   }
 
 
@@ -198,15 +207,17 @@
         if (!b) return;
         if (b.dataset.act === "gist") { App.pref("gist", !(App.pref("gist") === true)); App.rerender(true); }
         if (b.dataset.act === "speak") {
-          const reset = () => { b.classList.remove("saying"); b.innerHTML = icon.headphones; markSentence(textEl, p, null); };
+          const reset = () => { b.classList.remove("saying"); b.innerHTML = icon.headphones; markSentence(textEl, null); };
           if (App.tts.busy && b.classList.contains("saying")) { App.tts.stop(); reset(); return; }
           b.classList.add("saying"); b.innerHTML = icon.pause;
           App.tts.speak(p.plain, {
-            onsent: (i, n, part) => { const k = p.sents.findIndex((x) => x.text === part.text); markSentence(textEl, p, k >= 0 ? k : n === p.sents.length ? i : null); },
+            onsent: (i, n, part) => { const k = p.sents.findIndex((x) => x.text === part.text); markSentence(textEl, k >= 0 ? k : n === p.sents.length ? i : null); },
             onend: reset, onstop: reset
           });
         }
       });
+      // 先把本段第一句的朗读取到内存，点朗读马上出声
+      if (p.sents[0]) setTimeout(() => App.tts.prefetch(p.sents[0].text), 400);
       // 横滑翻段
       const card = root.querySelector("#para-card");
       let x0 = null, y0 = 0;
@@ -226,6 +237,7 @@
         if (e.key === "ArrowLeft" && a.paras[idx - 1]) go(a.paras[idx - 1].n);
       };
       document.addEventListener("keydown", this._key);
+      ["wheel", "touchmove"].forEach((ev) => window.addEventListener(ev, noteScroll, { passive: true }));
       // 翻段后，如果卡片顶部被滚出屏幕，滚回来
       if (App.navDir) requestAnimationFrame(() => {
         const top = card.getBoundingClientRect().top;
@@ -233,6 +245,10 @@
         if (top < h) window.scrollBy({ top: top - h - 70, behavior: App.motion ? "smooth" : "auto" });
       });
     },
-    leave() { App.tts.stop(); if (canHL) { CSS.highlights.delete("speaking"); CSS.highlights.delete("dimmed"); } if (this._key) document.removeEventListener("keydown", this._key); this._key = null; }
+    leave() {
+      App.tts.stop();
+      ["wheel", "touchmove"].forEach((ev) => window.removeEventListener(ev, noteScroll));
+      if (this._key) document.removeEventListener("keydown", this._key); this._key = null;
+    }
   };
 })();

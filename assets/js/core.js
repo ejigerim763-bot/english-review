@@ -397,19 +397,46 @@
   let seq = 0, plan = null, keepU = [];
   const rate = () => Math.max(0.5, Math.min(1.5, +App.S.rate || 1));
   function finish(my) { if (my !== seq) return; const p = plan; plan = null; tts.busy = false; p && p.opt.onend && p.opt.onend(); }
+  // 内置朗读提前整段下载到内存（blob），句子之间不用再等网络，衔接几乎没有停顿
+  const blobs = new Map();
+  const BLOB_MAX = 40;
+  function warm(url) {
+    if (!url || /^[a-z]+:/i.test(url) || !window.fetch || !window.URL || !URL.createObjectURL) return null;
+    let e = blobs.get(url);
+    if (e) { blobs.delete(url); blobs.set(url, e); return e; }
+    e = { src: null };
+    e.p = fetch(url).then((r) => (r.ok ? r.blob() : null)).then((b) => {
+      if (b && b.size) e.src = URL.createObjectURL(/^audio\//.test(b.type) ? b : new Blob([b], { type: "audio/mpeg" }));
+      return e.src;
+    }).catch(() => null);
+    blobs.set(url, e);
+    if (blobs.size > BLOB_MAX) {
+      const [k, old] = blobs.entries().next().value;
+      blobs.delete(k);
+      if (old.src && el.src !== old.src) URL.revokeObjectURL(old.src);
+    }
+    return e;
+  }
+  const ready = (url) => { const e = blobs.get(url); return e && e.src; };
+
   function playAt(my, i) {
     if (my !== seq || !plan) return;
     if (i >= plan.parts.length) return finish(my);
     plan.i = i; tts.idx = i;
     const part = plan.parts[i];
-    plan.opt.onsent && plan.opt.onsent(i, plan.parts.length, part);
+    // 句子真正开始出声时才通知（高亮跟着声音走，而不是跟着“开始加载”走）
+    let started = false;
+    const start = () => { if (started || my !== seq || !plan) return; started = true; plan.opt.onsent && plan.opt.onsent(i, plan.parts.length, part); };
+    for (let k = 1; k <= 2; k++) { const nx = plan.parts[i + k]; if (nx && nx.url) warm(nx.url); }
     if (part.url) {
       // 在线词典音频取不到（或 2.5 秒还没开始）就换下一个来源：内置朗读，最后系统语音
       const fail = () => { if (my !== seq || part.url !== url) return; clearTimeout(wait); part.url = (part.alt || []).shift() || null; playAt(my, i); };
       const url = part.url;
       el.onended = () => { clearTimeout(wait); playAt(my, i + 1); };
       el.onerror = fail;
-      el.src = url;
+      el.onplaying = start;
+      el.ontimeupdate = () => { if (el.currentTime > 0) start(); };
+      el.src = ready(url) || url;
       el.defaultPlaybackRate = el.playbackRate = rate();
       const wait = part.alt && part.alt.length ? setTimeout(() => { if (el.paused || el.readyState < 3) fail(); }, 2500) : 0;
       const pr = el.play();
@@ -419,9 +446,7 @@
         else if (err && err.name === "AbortError") return;
         else fail();
       });
-      const nx = plan.parts[i + 1];
-      if (nx && nx.url && window.fetch) fetch(nx.url).catch(() => {});
-    } else speakSynth(my, part.text, () => playAt(my, i + 1));
+    } else speakSynth(my, part.text, () => playAt(my, i + 1), start);
   }
   // iOS：第一次触摸时用一小段静音“解锁”播放器，之后抽卡自动朗读才不会被拦
   let unlocked = false;
@@ -435,11 +460,13 @@
     p && p.then(() => { if (!plan) el.pause(); done(); }, done);
   };
   ["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, unlock, { capture: true, passive: true }));
-  function speakSynth(my, text, next) {
+  function speakSynth(my, text, next, onstart) {
     if (!tts.ok) { App.toast("这台设备没有英文语音，换 Safari 或 Chrome 试试"); return finish(my); }
     const voice = pickVoice();
     const chunks = text.length > 180 ? sentences(text).map((x) => x.text) : [text];
     let j = 0;
+    // 有的系统语音不报“开始”，最多等 0.6 秒
+    if (onstart) setTimeout(onstart, 600);
     const go = () => {
       if (my !== seq) return;
       if (j >= chunks.length) return next();
@@ -448,6 +475,7 @@
       if (voice) u.voice = voice;
       u.rate = rate() * 0.92;
       u.onend = go; u.onerror = go;
+      if (onstart) u.onstart = onstart;
       keepU.push(u); if (keepU.length > 20) keepU.shift(); // Chrome 会回收未引用的语句，导致 onend 不触发
       synth.speak(u);
       if (synth.paused) synth.resume();
@@ -473,13 +501,17 @@
   // 提前把下一张卡的读音取到缓存里
   tts.prefetch = (text) => {
     if (!window.fetch) return;
-    partsOf(text).forEach((p) => { if (p.url) fetch(p.url, /^https?:\/\/dict\./.test(p.url) ? { mode: "no-cors" } : undefined).catch(() => {}); });
+    partsOf(text).forEach((p) => {
+      if (!p.url) return;
+      if (/^https?:/.test(p.url)) fetch(p.url, { mode: "no-cors" }).catch(() => {});
+      else warm(p.url);
+    });
   };
   tts.stop = () => {
     seq++;
     const p = plan; plan = null;
     try { el.pause(); } catch (e) {}
-    el.onended = el.onerror = null;
+    el.onended = el.onerror = el.onplaying = el.ontimeupdate = null;
     if (tts.ok && (synth.speaking || synth.pending)) synth.cancel();
     tts.busy = false;
     p && p.opt.onstop && p.opt.onstop();
