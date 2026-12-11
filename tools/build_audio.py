@@ -27,6 +27,10 @@ OUT = ROOT / "assets" / "audio"
 VOICE = "Juniper"
 SEEDS = [4242424242424242, 7, 2024, 31337, 99991]
 KEEP = {"console", "…"}  # 动词 console（重音在后）单独生成；省略号是一段静音
+KEEP |= {"go on to", "rely on", "done wonders for"}  # 这三个短语沿用读得更准的 Kokoro 版本
+# 只改送进模型的文字，让读音更准（网站上显示的还是原文）
+RESPELL = {'"UR"': '"U R"', "ta-ta": "tah-tah", "slang and jargon.": "slang and jargon!",
+           'me as "wild,"': 'me as "Wild,"', "thiourea": "thio-urea", "supertasters": "super tasters"}
 # 单个的词：网站先播放有道词典的真人发音，内置音频只是备用，沿用读音更稳的 Kokoro 版本，不覆盖
 SINGLE = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 
@@ -89,12 +93,14 @@ def main(texts_path, model_dir, voice_file, whisper_dir=None):
         if (norm(t) in KEEP or (kind == "w" and SINGLE.fullmatch(t.strip()))) and (OUT / f"{k}.mp3").exists():
             continue
         say = speakable(t)
+        for a_, b_ in RESPELL.items():
+            say = say.replace(a_, b_)
         if kind == "w" and not say.rstrip().endswith((".", "!", "?")):
             say += "."
         best = None
         for seed in SEEDS if asr else SEEDS[:1]:
             a = np.asarray(tts.synth(say, voice=VOICE, seed=seed), dtype=np.float32)
-            s = score(t, heard(a)) if asr else 1.0
+            s = score(t.replace('"UR"', "you are").replace('"U"', "you"), heard(a)) if asr else 1.0
             if best is None or s > best[0]:
                 best = (s, a, seed)
             if s >= (0.97 if kind == "s" else 0.99):
