@@ -112,8 +112,8 @@
           <a class="icon-btn" href="#/read" aria-label="返回文章列表">${icon.back}</a>
           <div class="reader-title grow">${esc(a.title)}</div>
         </div>
-        <div class="segbar" role="tablist" aria-label="段落">
-          ${a.paras.map((x) => `<button class="${x.n === p.n ? "cur" : read.includes(x.n) ? "read" : ""}" data-go="${x.n}" aria-label="第 ${x.n} 段"></button>`).join("")}
+        <div class="segbar" role="group" aria-label="段落">
+          ${a.paras.map((x) => `<button class="${x.n === p.n ? "cur" : read.includes(x.n) ? "read" : ""}" data-go="${x.n}" aria-label="第 ${x.n} 段${read.includes(x.n) ? "，读过" : ""}"${x.n === p.n ? ' aria-current="step"' : ""}></button>`).join("")}
         </div>
         <article class="para-card card" id="para-card" data-morph="para:${a.id}" data-para="${a.id}:${p.n}">
           <div class="para-tools">
@@ -164,21 +164,31 @@
   }
 
 
+  // 清掉不存在的文章或段号（旧版本或导入的进度里可能有）
+  Object.keys(App.S.read).forEach((id) => {
+    const a = App.artById[id];
+    if (!a || !Array.isArray(App.S.read[id])) { delete App.S.read[id]; return; }
+    App.S.read[id] = App.S.read[id].filter((n, i, arr) => a.paras.some((x) => x.n === n) && arr.indexOf(n) === i);
+  });
+  if (App.S.last && !App.artById[App.S.last.a]) App.S.last = null;
+
+  // 网址里的段号不存在时（比如旧链接），回到第一段
+  const paraOf = (a, n) => a.paras.find((x) => x.n === +n) || a.paras[0];
+
   App.views.read = {
     title: "精读",
     render(params) {
       const a = params[0] && App.artById[params[0]];
       if (!a) return listHTML();
-      const pn = +params[1] || 1;
-      markRead(a, pn);
-      return articleHTML(a, pn);
+      const p = paraOf(a, params[1]);
+      markRead(a, p.n);
+      return articleHTML(a, p.n);
     },
     mount(root, params) {
       const a = params[0] && App.artById[params[0]];
       if (!a) return;
-      const pn = +params[1] || 1;
-      const idx = a.paras.findIndex((x) => x.n === pn);
-      const p = a.paras[idx];
+      const p = paraOf(a, params[1]);
+      const idx = a.paras.indexOf(p);
       const go = (n) => { location.hash = `#/read/${a.id}/${n}`; };
       const textEl = root.querySelector(".para-text");
       root.addEventListener("click", (e) => {

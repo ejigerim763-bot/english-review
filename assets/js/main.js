@@ -82,7 +82,8 @@
     const [path, qs] = h.split("?");
     const parts = path.split("/").filter(Boolean);
     const query = {};
-    (qs || "").split("&").filter(Boolean).forEach((kv) => { const [k, v] = kv.split("="); query[decodeURIComponent(k)] = decodeURIComponent(v || ""); });
+    const dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
+    (qs || "").split("&").filter(Boolean).forEach((kv) => { const [k, v] = kv.split("="); query[dec(k)] = dec(v || ""); });
     const name = App.views[parts[0]] ? parts[0] : "home";
     return { name, params: parts.slice(1), query };
   }

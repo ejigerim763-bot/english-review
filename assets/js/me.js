@@ -44,9 +44,9 @@
     const st = App.S.stars.map((id) => [id, App.cardById(id)]).filter((x) => x[1]);
     const nb = App.S.notebook;
     return `
-      <div class="sec-head"><h3 class="h-m">收藏 <span class="faint">${st.length}</span></h3>${st.length ? `<a class="btn sm" href="#/cards" data-act="starcards">抽这些</a>` : ""}</div>
+      <div class="sec-head"><h2 class="h-m">收藏 <span class="faint">${st.length}</span></h2>${st.length ? `<a class="btn sm" href="#/cards" data-act="starcards">抽这些</a>` : ""}</div>
       ${st.length ? `<div class="pt-list" style="grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))">${st.map(([id, c]) => id[0] === "w" ? `<button class="pt" data-v="${esc(c.k)}"><b>${esc(c.head)}</b><span>${esc(c.z)}</span></button>` : `<button class="pt s" data-sent="${id}"><b>${esc(c.en)}</b></button>`).join("")}</div>` : ""}
-      <div class="sec-head" style="margin-top:28px"><h3 class="h-m">生词本 <span class="faint">${nb.length}</span></h3></div>
+      <div class="sec-head" style="margin-top:28px"><h2 class="h-m">生词本 <span class="faint">${nb.length}</span></h2></div>
       ${nb.length ? `<div class="rows">${nb.map((n, i) => `<div class="mistake card">
           <div class="row"><b class="serif" style="font-size:20px">${esc(n.w)}</b><span class="spacer"></span>
             <button class="icon-btn" data-say="${esc(n.w)}" aria-label="发音">${icon.speak}</button>
@@ -156,7 +156,7 @@
         const a = (t.closest("[data-act]") || {}).dataset;
         if (!a) return;
         const act = a.act;
-        if (act === "starcards") { const o = Object.assign({}, App.pref("cards") || {}, { order: "star", unit: "all", art: "" }); App.pref("cards", o); }
+        if (act === "starcards") { const o = Object.assign({}, App.pref("cards") || {}, { order: "star", unit: "all", art: "" }); App.pref("cards", o); App.resetCards(); }
         if (act === "clearm") App.ask("清空全部错题？", "清空错题本", () => { App.S.mistakes = []; App.save(); App.rerender(true); }, true);
         if (act === "quiz") App.quizSheet();
         if (act === "install") installSheet();

@@ -7,7 +7,7 @@
 
   const stateOf = (id) => { const c = App.cardState(id); return !c ? "new" : c.known ? "known" : "learning"; };
   const STATE_LABEL = { new: "没学", learning: "考察中", known: "已学会" };
-  const hard = (id) => { const c = App.cardState(id); return !!c && (c.lapses >= 2 || c.d >= 8); };
+  const hard = App.isLeech;
   const fmtDay = (k) => { const [y, m, d] = k.split("-").map(Number); return `${m}月${d}日`; };
   const keyOf = (t) => App.todayKey(new Date(t));
 
@@ -72,7 +72,7 @@
         </div>
         <div class="wb-meta"><span class="tag hl">今天 +${today}</span><span class="tag">待复习 ${st.dueToday}</span><span class="tag">明天 ${st.dueTomorrow}</span><span class="tag">没学 ${st.fresh}</span></div>
         <div class="wb-bar"><i style="width:${(st.known / Math.max(1, st.total)) * 100}%"></i><i class="l" style="width:${(st.learning / Math.max(1, st.total)) * 100}%"></i></div>
-        <div class="heat" role="list" aria-label="最近 21 天每天学会的词">${heat()}</div>
+        <div class="heat" role="group" aria-label="最近 21 天每天学会的词">${heat()}</div>
         <div class="heat-label">${day ? `${fmtDay(day)}学会 ${dl ? dl.n.concat(dl.r).filter((id) => id[0] === "w").length : 0} 个${dl && dl.r.filter((id) => id[0] === "w").length ? `，其中 ${dl.r.filter((id) => id[0] === "w").length} 个是忘了又学会的` : ""}<button class="link" data-day="${day}">看全部</button>` : "最近 21 天"}</div>
       </section>
       ${day ? "" : `
@@ -104,13 +104,13 @@
         ${v.ctx ? `<div class="ctx">${App.ctxHTML(v)}</div>` : v.ex ? `<div class="field"><label for="f-ex">例句</label><input class="input" id="f-ex" name="ex" value="${esc(v.ex)}"></div>` : ""}
         <div class="sh-actions">
           <button class="btn primary" type="submit">保存</button>
-          <button class="btn" type="button" data-w="known">${s === "known" ? "取消打勾" : `${icon.check}打勾`}</button>
-          <button class="btn ghost" type="button" data-w="hide">${hidden ? "恢复背这个词" : `${icon.eyeOff}不背这个词`}</button>
+          <button class="btn" type="button" data-wact="known">${s === "known" ? "取消打勾" : `${icon.check}打勾`}</button>
+          <button class="btn ghost" type="button" data-wact="hide">${hidden ? "恢复背这个词" : `${icon.eyeOff}不背这个词`}</button>
         </div>
         <div class="sh-actions" style="margin-top:8px">
-          ${v.edited && !v.custom ? `<button class="btn sm ghost" type="button" data-w="restore">恢复原释义</button>` : ""}
-          ${c ? `<button class="btn sm ghost" type="button" data-w="reset">清空学习记录</button>` : ""}
-          ${v.custom ? `<button class="btn sm ghost red" type="button" data-w="remove">${icon.trash}删除</button>` : ""}
+          ${v.edited && !v.custom ? `<button class="btn sm ghost" type="button" data-wact="restore">恢复原释义</button>` : ""}
+          ${c ? `<button class="btn sm ghost" type="button" data-wact="reset">清空学习记录</button>` : ""}
+          ${v.custom ? `<button class="btn sm ghost red" type="button" data-wact="remove">${icon.trash}删除</button>` : ""}
           ${v.a ? `<a class="btn sm ghost" href="#/read/${v.a}/${v.pn}">${icon.book}原文</a>` : ""}
         </div>
       </form>`, {
@@ -125,14 +125,14 @@
           App.words.edit(k, data); done("已保存");
         });
         root.addEventListener("click", (e) => {
-          const b = e.target.closest("[data-w]");
+          const b = e.target.closest("[data-wact]");
           if (!b) return;
-          const a = b.dataset.w;
+          const a = b.dataset.wact;
           if (a === "known") { App.srs.setKnown(v.id, s !== "known"); done(s === "known" ? "已取消打勾" : "已打勾"); }
-          if (a === "hide") { App.words.setHidden(v.id, !hidden); App.resetCards && App.resetCards(); done(hidden ? "会继续背这个词" : "以后抽卡不再出现"); }
+          if (a === "hide") { App.words.setHidden(v.id, !hidden); App.cardsChanged && App.cardsChanged(v.id, !hidden); done(hidden ? "会继续背这个词" : "以后抽卡不再出现"); }
           if (a === "restore") { App.words.restore(k); done("已恢复原释义"); }
           if (a === "reset") App.ask("清空这个词的学习记录？", "清空", () => { App.srs.reset(v.id); App.toast("已清空"); App.rerender(true); }, true);
-          if (a === "remove") App.ask(`删除 ${v.head}？`, "删除", () => { App.words.remove(k); App.resetCards && App.resetCards(); App.toast("已删除"); App.rerender(true); }, true);
+          if (a === "remove") App.ask(`删除 ${v.head}？`, "删除", () => { App.words.remove(k); App.cardsChanged && App.cardsChanged(v.id, true); App.toast("已删除"); App.rerender(true); }, true);
         });
       }
     });
@@ -158,7 +158,7 @@
           if (!String(fd.get("z")).trim()) return App.toast("写一下释义");
           const r = App.words.add(fd.get("w"), fd.get("p"), fd.get("z"), fd.get("ex"));
           if (r.err) return App.toast(r.err);
-          App.resetCards && App.resetCards();
+          App.cardsChanged && App.cardsChanged();
           App.closeSheet(); App.toast("已加入单词库", "ok"); App.rerender(true);
         });
       }
@@ -176,7 +176,7 @@
           const id = tk.dataset.tick, on = stateOf(id) !== "known";
           App.srs.setKnown(id, on);
           tk.className = "tick " + stateOf(id) + " pop"; tk.innerHTML = on ? icon.check : "";
-          App.resetCards && App.resetCards();
+          App.cardsChanged && App.cardsChanged();
           clearTimeout(this._t); this._t = setTimeout(() => App.rerender(true), 650);
           return;
         }

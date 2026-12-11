@@ -26,7 +26,7 @@
     const t = App.today();
     // 下一段要读的
     let next = null;
-    if (S.last) {
+    if (S.last && App.artById[S.last.a]) {
       const a = App.artById[S.last.a];
       const r = S.read[a.id] || [];
       const un = a.paras.find((p) => !r.includes(p.n));

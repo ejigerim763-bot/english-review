@@ -1,5 +1,5 @@
 /* 离线缓存：页面和脚本联网优先（保证拿到新版本），字体、图标、朗读音频缓存优先 */
-const VERSION = "hzd-v6-20261209";
+const VERSION = "hzd-v7-20261211";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "assets/css/style.css",
@@ -10,7 +10,7 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "no-cache" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -20,10 +20,12 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// 向服务器确认是不是最新（no-cache：没变就回 304，很快），避免新旧脚本混在一起
+const fresh = (req) => fetch(req.mode === "navigate" ? req.url : req, { cache: "no-cache" });
 function networkFirst(req) {
   return caches.open(VERSION).then((c) =>
     Promise.race([
-      fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }),
+      fresh(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }),
       new Promise((_, rej) => setTimeout(rej, 4000))
     ]).catch(() => c.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req)))
   );

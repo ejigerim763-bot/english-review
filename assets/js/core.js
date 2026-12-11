@@ -128,7 +128,7 @@
       if (c.b !== undefined) { o.cards[k] = { b: num(c.b, 0, 0, 5), d: num(c.d), n: num(c.n, 0, 0), l: num(c.l, 0, 0) }; return; }
       if (c.ph !== undefined) {
         o.cards[k] = { ph: c.ph === "rev" ? "rev" : "prob", known: c.known === true, ok: num(c.ok, 0, 0, 2), s: num(c.s, 0, 0, 36500), d: num(c.d, 0, 0, 10), last: num(c.last), due: num(c.due), reps: num(c.reps, 0, 0, 1e5), lapses: num(c.lapses, 0, 0, 1e5), seen: num(c.seen) };
-        if (typeof c.kd === "string" && DAYK.test(c.kd)) o.cards[k].kd = c.kd;
+        ["kd", "fd", "od"].forEach((f) => { if (typeof c[f] === "string" && DAYK.test(c[f])) o.cards[k][f] = c[f]; });
         return;
       }
       o.cards[k] = { st: num(c.st, 1, 1, 2) === 2 ? 2 : 1, known: c.known === true, ivl: num(c.ivl, 1, 0, 3650), ef: num(c.ef, 2.5, 1.3, 3), due: num(c.due), reps: num(c.reps, 0, 0, 1e5), lapses: num(c.lapses, 0, 0, 1e5), seen: num(c.seen) };
@@ -190,6 +190,7 @@
     if (now) run(); else saveT = setTimeout(run, 120);
   };
   window.addEventListener("pagehide", () => App.save(true));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) App.save(true); });
   // 重置学习记录：保留 Quiz 日期、外观、对单词的修改、自己加的词和隐藏的词
   App.resetAll = () => {
     const o = App.S;
@@ -340,23 +341,6 @@
     App.toast(i >= 0 ? "已取消收藏" : "已收藏，可在抽卡里只看收藏");
     return i < 0;
   };
-
-  /* ---------- 卡片记忆（简易莱特纳盒子） ---------- */
-  const IV = [0, 12 * 3600e3, DAY, 2 * DAY, 4 * DAY, 7 * DAY];
-  App.cardState = (id) => App.S.cards[id];
-  App.rateCard = (id, r) => {
-    const now = Date.now();
-    const c = App.S.cards[id] || { b: 0, d: 0, n: 0, l: 0 };
-    c.n++;
-    if (r === 0) { c.b = 0; c.l++; c.d = now + 60e3; }
-    else if (r === 1) { c.b = Math.max(1, c.b); c.d = now + 8 * 3600e3; }
-    else { c.b = Math.min(5, c.b + 1); c.d = now + IV[c.b]; }
-    App.S.cards[id] = c;
-    App.log("cards");
-    App.save();
-  };
-  App.mastered = (id) => { const c = App.S.cards[id]; return !!c && c.b >= 3; };
-  App.isDue = (id, now = Date.now()) => { const c = App.S.cards[id]; return !!c && c.d <= now; };
 
   /* ---------- 错题 ---------- */
   App.addMistake = (m) => {
@@ -531,15 +515,19 @@
 
   /* ---------- 弹层 ---------- */
   const layer = () => $("#sheet-layer");
-  let sheetOnClose = null;
+  let sheetOnClose = null, sheetFrom = null;
   App.openSheet = (html, opt = {}) => {
     const L = layer();
+    if (!L.classList.contains("open")) sheetFrom = document.activeElement;
     $("#sheet-body").innerHTML = html;
     $("#sheet-body").scrollTop = 0;
     L.classList.add("open"); L.setAttribute("aria-hidden", "false");
     sheetOnClose = opt.onClose || null;
     opt.mount && opt.mount($("#sheet-body"));
     App.sheetOpen = true;
+    // 键盘和读屏用户：焦点移进弹层
+    const sh = $("#sheet");
+    if (!sh.contains(document.activeElement)) try { sh.focus({ preventScroll: true }); } catch (e) {}
   };
   // 页内确认框：代替浏览器自带的 confirm（在微信等内置浏览器和嵌入页面里可能被拦截）
   App.ask = (msg, ok, fn, danger) => {
@@ -555,6 +543,9 @@
     App.sheetOpen = false;
     $$(".sel").forEach((e) => e.classList.remove("sel"));
     const f = sheetOnClose; sheetOnClose = null; f && f();
+    // 焦点回到打开弹层的按钮（页面重绘后它可能已经不在了）
+    const from = sheetFrom; sheetFrom = null;
+    if (from && from.isConnected && from.focus && $("#sheet").contains(document.activeElement)) try { from.focus({ preventScroll: true }); } catch (e) {}
   };
 
   // 词条弹层

@@ -151,7 +151,7 @@
   App.cardState = st;
   App.mastered = (id) => { const c = st(id); return !!c && !!c.known; };
   App.isDue = (id, t = Date.now()) => { const c = st(id); return !!c && c.due <= t; };
-  App.isLeech = (id) => { const c = st(id); return !!c && c.lapses >= 3; };
+  App.isLeech = (id) => { const c = st(id); return !!c && (c.lapses >= 2 || c.d >= 8); }; // 单词库里的“易错”
 
   function dayLog(k = todayKey()) { const L = S().wlog; return (L[k] = L[k] || { n: [], r: [], rev: 0, spot: 0 }); }
   App.srs = { dayLog, sod, eod };
@@ -176,13 +176,15 @@
     c.reps++; c.seen = now;
     App.log("cards");
     const early = kind === "spot" && c.due > eod(); // 提前抽查的，认识就不改安排
+    const today = todayKey();
     if (r === 2) {
       if (!early) fsrs(c, 3, now);
       if (isNew) { tick(id, c); c.due = dueAfter(daysFor(c.s)); }
       else if (c.ph === "prob") {
-        c.ok = (c.ok || 0) + 1;
+        // 考察期：每天最多记一次；今天刚答错过的，今天再认出来也不算（要隔天还记得）
+        if (c.fd !== today && c.od !== today) { c.ok = (c.ok || 0) + 1; c.od = today; }
         if (c.ok >= 2) { tick(id, c); c.due = dueAfter(daysFor(c.s)); }
-        else c.due = dueAfter(1); // 考察期：明天再考一次
+        else c.due = dueAfter(1); // 明天再考一次
       } else if (!early) { c.due = dueAfter(daysFor(c.s)); dayLog().rev++; }
       if (kind === "spot") dayLog().spot++;
       App.save();
@@ -191,7 +193,7 @@
     fsrs(c, r === 0 ? 1 : 2, now);
     if (c.known) c.lapses++;
     if (kind === "spot") dayLog().spot++;
-    c.known = false; c.ph = "prob"; c.ok = 0;
+    c.known = false; c.ph = "prob"; c.ok = 0; c.fd = today;
     c.due = now; // 中途退出的话，下一轮先出现
     App.save();
     return { pass: false };
@@ -210,7 +212,13 @@
       if (!c.s) { c.s = S0(3); c.d = D0(3); c.last = now; }
       if (!c.known) tick(id, c);
       c.due = dueAfter(daysFor(c.s));
-    } else if (c) { c.known = false; c.ph = "prob"; c.ok = 0; c.due = now; }
+    } else if (c) {
+      c.known = false; c.ph = "prob"; c.ok = 0; c.due = now;
+      // 今天刚打的勾又取消（多半是点错了）：从今天的“学会”记录里拿掉
+      const L = dayLog(), i = L.n.indexOf(id), j = L.r.indexOf(id);
+      if (i >= 0) { L.n.splice(i, 1); delete c.kd; }
+      if (j >= 0) L.r.splice(j, 1);
+    }
     App.save();
   };
   App.srs.reset = (id) => { delete S().cards[id]; App.save(); };

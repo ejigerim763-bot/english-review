@@ -459,7 +459,7 @@
         <div class="chips" style="margin-bottom:16px">${App.arts.map((a) => `<button class="chip ${a.id === s.a.id ? "on" : ""}" data-art="${a.id}">U${a.unit} ${esc(a.title.length > 22 ? a.title.slice(0, 20) + "…" : a.title)}</button>`).join("")}</div>
         <div class="passage card">
           <div class="row"><div class="grow"><div class="h-m serif">${esc(s.a.title)}</div><div class="faint small">${esc(s.a.zh)}</div></div><button class="btn sm ghost" data-act="toggle">${s.open ? "收起原文" : "展开原文"}</button></div>
-          ${s.open ? `<div class="body" style="margin-top:14px">${s.a.paras.map((p) => `<p>${s.a.id === "u7a" ? "" : `<b>${p.n}</b>`}${esc(p.plain)}</p>`).join("")}</div>` : ""}
+          ${s.open ? `<div class="body" style="margin-top:14px" tabindex="0" role="region" aria-label="原文">${s.a.paras.map((p) => `<p>${s.a.id === "u7a" ? "" : `<b>${p.n}</b>`}${esc(p.plain)}</p>`).join("")}</div>` : ""}
         </div>
         <div class="qcard card">
           ${s.qs.map((q, qi) => `<div class="rq">
@@ -500,7 +500,7 @@
           const d = App.S.drills[p.id];
           return `<a class="drill-card card spec" href="#/drill/${p.id}">
             <div class="dc-top"><span class="dc-num">${p.part.replace(/^Part\s+/, "")}</span><span class="dc-w">${p.w}%</span></div>
-            <div><h3><span>${p.name}</span></h3>${d ? `<span class="dc-done">${App.num(d.n)} 组，${App.num(d.q) ? Math.round((App.num(d.c) / App.num(d.q)) * 100) : 0}%</span>` : ""}</div>
+            <div><h2><span>${p.name}</span></h2>${d ? `<span class="dc-done">${App.num(d.n)} 组，${App.num(d.q) ? Math.round((App.num(d.c) / App.num(d.q)) * 100) : 0}%</span>` : ""}</div>
           </a>`;
         }).join("")}
       </div>`;

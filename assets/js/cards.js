@@ -120,7 +120,7 @@
 
   function summaryHTML() {
     const s = sess;
-    const words = s.learned.filter((id) => id[0] === "w");
+    const words = s.learned.filter((id) => id[0] === "w" && App.cardById(id));
     const probe = Object.keys(s.failed).filter((id) => id[0] === "w" && App.cardById(id) && !App.mastered(id));
     const L = App.srs.dayLog();
     const todayN = L.n.concat(L.r).filter((id) => id[0] === "w").length;
@@ -199,8 +199,11 @@
     const gap = base + ((Math.random() * spread) | 0);
     let pos = Math.min(sess.queue.length, sess.i + 1 + gap);
     if (pos <= sess.i + 1) {
-      const f = App.srs.filler(sess.ids, new Set(sess.queue));
-      if (f) { sess.queue.push(f); sess.kind[f] = "spot"; sess.total++; }
+      // 后面没有别的卡了：先找一个已学会的词隔开（顺便抽查），没有就拿一个新词
+      const used = new Set(sess.queue);
+      const f = App.srs.filler(sess.ids, used);
+      const nw = f ? null : sess.ids.find((x) => !used.has(x) && !App.cardState(x));
+      if (f || nw) { sess.queue.push(f || nw); sess.kind[f || nw] = f ? "spot" : "new"; sess.total++; }
       pos = sess.queue.length;
     }
     sess.queue.splice(pos, 0, id);
@@ -297,7 +300,7 @@
     title: "抽卡",
     render(params, query) {
       if (query.go) history.replaceState(null, "", "#/cards");
-      if (!sess || (sess.empty && query.go !== undefined)) newSession();
+      if (!sess || (query.go !== undefined && (sess.empty || sess.i >= sess.queue.length))) newSession();
       return sess.empty ? emptyHTML() : sessionHTML();
     },
     mount(root) {
@@ -341,7 +344,25 @@
       anim = null;
       if (root.querySelector("[data-celebrate='1']")) setTimeout(() => App.confetti(), 250);
     },
-    leave(stay) { if (!stay) App.tts.stop(); }
+    leave(stay) {
+      if (stay) return;
+      App.tts.stop();
+      // 做完的一组离开后就不再显示总结，下次进来直接开新的一组；做到一半的保留
+      if (sess && (sess.empty || sess.i >= sess.queue.length)) sess = null;
+    }
   };
   App.resetCards = () => { sess = null; };
+  // 单词库里改了东西：删掉或隐藏的词从这一轮里拿掉，进行中的一轮不受影响
+  App.cardsChanged = (id, gone) => {
+    if (!sess) return;
+    if (sess.empty) { sess = null; return; }
+    if (!id || !gone) return;
+    sess.ids = sess.ids.filter((x) => x !== id);
+    const rest = sess.queue.slice(sess.i), kept = rest.filter((x) => x !== id);
+    if (kept.length !== rest.length && !sess.done.has(id)) sess.total = Math.max(sess.done.size, sess.total - 1);
+    sess.queue = sess.queue.slice(0, sess.i).concat(kept);
+    sess.learned = sess.learned.filter((x) => x !== id);
+    if (rest[0] === id) { sess.flipped = false; sess.revealed = false; }
+    while (sess.i < sess.queue.length && sess.done.has(sess.queue[sess.i])) sess.i++;
+  };
 })();
