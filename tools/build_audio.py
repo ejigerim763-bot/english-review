@@ -20,7 +20,6 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-import ptts
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "audio"
@@ -54,6 +53,30 @@ def speakable(t):
     return t.replace("’", "'").replace("“", '"').replace("”", '"')
 
 
+def tidy(a, sr, kind):
+    """Normalize, trim the model's own silence and pad to fixed lengths.
+
+    Short leading silence = sound starts as soon as playback starts; the tail after a
+    sentence is the pause before the next one when a paragraph is read aloud.
+    """
+    a = np.asarray(a, dtype=np.float32)
+    a = a / (float(np.max(np.abs(a))) or 1.0) * 0.89
+    hop = int(sr * 0.005)
+    env = np.convolve(np.abs(a), np.ones(hop * 2) / (hop * 2), mode="same")
+    on = np.flatnonzero(env > 0.006)  # 阈值放低、前后多留一点，轻的 ch / s / f / h 开头不会被切掉
+    if len(on):
+        a = a[max(0, on[0] - int(sr * 0.03)): on[-1] + int(sr * 0.06)]
+    tail = int(sr * (0.3 if kind == "s" else 0.06))
+    return np.concatenate([np.zeros(int(sr * 0.015), np.float32), a, np.zeros(tail, np.float32)])
+
+
+def encode(a, sr, path):
+    with tempfile.NamedTemporaryFile(suffix=".wav") as w:
+        sf.write(w.name, a, sr)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", w.name, "-ac", "1",
+                        "-c:a", "libmp3lame", "-b:a", "48k", str(path)], check=True)
+
+
 def words(t):
     return re.sub(r"[^a-z0-9' ]", " ", t.lower().replace("-", " ").replace("’", "'")).split()
 
@@ -74,6 +97,7 @@ def main(texts_path, model_dir, voice_file, whisper_dir=None):
         seen.add(k)
         jobs.append((k, t, kind))
 
+    import ptts
     tts = ptts.TTS(str(model_dir), lang="en", quant="q8")
     tts.add_voice(VOICE, str(voice_file))
     sr = tts.sample_rate
@@ -108,13 +132,7 @@ def main(texts_path, model_dir, voice_file, whisper_dir=None):
         s, a, seed = best
         if s < 0.9:
             report.append((round(s, 3), k, t))
-        a = a / (float(np.max(np.abs(a))) or 1.0) * 0.89
-        tail = int(sr * (0.28 if kind == "s" else 0.12))
-        a = np.concatenate([np.zeros(int(sr * 0.04), np.float32), a, np.zeros(tail, np.float32)])
-        with tempfile.NamedTemporaryFile(suffix=".wav") as w:
-            sf.write(w.name, a, sr)
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", w.name, "-ac", "1",
-                            "-c:a", "libmp3lame", "-b:a", "48k", str(OUT / f"{k}.mp3")], check=True)
+        encode(tidy(a, sr, kind), sr, OUT / f"{k}.mp3")
         if n % 25 == 0:
             print(f"{n}/{len(jobs)}", flush=True)
     keys = sorted(seen)

@@ -300,7 +300,10 @@
     title: "抽卡",
     render(params, query) {
       if (query.go) history.replaceState(null, "", "#/cards");
+      // 首页提前备好的一组超过 10 分钟就重新组（期间可能学过别的、到了新的复习）
+      if (sess && sess.pre && Date.now() - sess.pre > 10 * 60e3) sess = null;
       if (!sess || (query.go !== undefined && (sess.empty || sess.i >= sess.queue.length))) newSession();
+      delete sess.pre;
       return sess.empty ? emptyHTML() : sessionHTML();
     },
     mount(root) {
@@ -338,8 +341,8 @@
         const f = faceOf(sess.queue[sess.i]);
         const readNow = anim === "reveal" ? f === "zh" : !sess.flipped && f !== "zh";
         if (readNow) { const sb = card.querySelector("[data-say]"); sb && sb.click(); }
-        const nx = sess.queue[sess.i + 1];
-        if (nx && anim !== "reveal") App.tts.prefetch(sayOf(nx));
+        // 提前取好后面两张卡的读音
+        if (anim !== "reveal") [1, 2].forEach((k) => { const nx = sess.queue[sess.i + k]; if (nx) App.tts.prefetch(sayOf(nx)); });
       }
       anim = null;
       if (root.querySelector("[data-celebrate='1']")) setTimeout(() => App.confetti(), 250);
@@ -352,6 +355,13 @@
     }
   };
   App.resetCards = () => { sess = null; };
+  // 在首页停留时先组好下一组，把前两张卡的读音取到内存：点进抽卡，第一张马上就能读
+  App.cardsWarm = () => {
+    if (location.hash.indexOf("#/cards") === 0 || App.S.autoplay === false) return;
+    if (!sess) { newSession(); sess.pre = Date.now(); }
+    if (sess.empty || sess.i >= sess.queue.length) return;
+    [0, 1].forEach((k) => { const id = sess.queue[sess.i + k]; if (id) App.tts.prefetch(sayOf(id)); });
+  };
   // 单词库里改了东西：删掉或隐藏的词从这一轮里拿掉，进行中的一轮不受影响
   App.cardsChanged = (id, gone) => {
     if (!sess) return;

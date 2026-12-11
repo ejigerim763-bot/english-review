@@ -73,6 +73,7 @@
 - **重音随词性变化的词**：console（动词，重音在后）直接用内置朗读，避免读成名词。
 - **音标**：来自 CMU 发音词典（美式），词典里没有的用 eSpeak NG 生成，个别词人工校对。音标写法和国内词典一致，例如 /əˈbʌndəns/。
 - **句子和段落**：用开源模型 Phonon 31M 的 Juniper 女声（美式）预先合成（`assets/audio`，共 659 段），用普通音频播放，所以 iPhone 打开静音键也能听到。这个模型在 Artificial Analysis 的盲听排行里高于之前用的 Kokoro，语调起伏更大、更有表现力；每一段都用语音识别核对过：读错、漏词或结尾多出杂音的，换随机种子或调整送进模型的拼写（比如把 thiourea 写成 thio-urea）重新生成。
+- **点了马上出声**：音频开头只留几十毫秒空白，句末停顿统一为 0.3 秒；精读页打开时先把本段前两句、稍后把下一段第一句取到内存；在首页停留时先组好下一组抽卡并取好前两张的读音；抽卡时提前取好后面两张。有道发音 0.9 秒还没开始就换内置朗读（同时已取好），之后 3 分钟单词直接用内置朗读；文章里没有内置朗读的普通词，1.6 秒后换系统语音。
 - **iPhone 自动朗读**：第一次触摸屏幕时，网站会用一段静音解锁播放器，之后抽卡自动朗读才不会被浏览器拦下。
 
 ## 用法
@@ -137,6 +138,8 @@ python3 tools/build_articles.py path/to/English_Readings.docx
 ```bash
 python3 tools/build_audio.py texts.json path/to/phonon-31m-en path/to/NIWIOv5vTi5eRMj8.safetensors path/to/faster-whisper-small.en
 ```
+
+只想去掉已有音频首尾多余的空白（不重新合成），运行 `python3 tools/trim_audio.py texts.json`。
 
 脚本不会覆盖单个单词的音频（网站先放有道真人发音，内置的只作备用，沿用读音更稳的 Kokoro 版本）、动词 console、省略号的静音，以及 go on to、rely on、done wonders for 三个短语（新声音读不准，沿用原来的录音）。
 

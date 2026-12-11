@@ -77,7 +77,7 @@
     const bar = document.getElementById("dl-bar");
     const urls = App.audioUrls();
     btn.disabled = true; bar.classList.remove("hide");
-    const c = await caches.open("hzd-audio-juniper"); // 名字要和 sw.js 的 AUDIO_CACHE 一致
+    const c = await caches.open("hzd-audio-3"); // 名字要和 sw.js 的 AUDIO_CACHE 一致
     let done = 0, fail = 0;
     const step = 6;
     for (let i = 0; i < urls.length; i += step) {

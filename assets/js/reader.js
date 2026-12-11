@@ -216,8 +216,11 @@
           });
         }
       });
-      // 先把本段第一句的朗读取到内存，点朗读马上出声
-      if (p.sents[0]) setTimeout(() => App.tts.prefetch(p.sents[0].text), 400);
+      // 先把本段前两句的朗读取到内存，点朗读马上出声；稍后再取下一段的第一句（翻段后也能马上读）
+      p.sents.slice(0, 2).forEach((s) => App.tts.prefetch(s.text));
+      const nextP = a.paras[idx + 1];
+      clearTimeout(this._pre);
+      this._pre = setTimeout(() => { if (nextP && nextP.sents[0]) App.tts.prefetch(nextP.sents[0].text); }, 1500);
       // 横滑翻段
       const card = root.querySelector("#para-card");
       let x0 = null, y0 = 0;
@@ -247,6 +250,7 @@
     },
     leave() {
       App.tts.stop();
+      clearTimeout(this._pre);
       ["wheel", "touchmove"].forEach((ev) => window.removeEventListener(ev, noteScroll));
       if (this._key) document.removeEventListener("keydown", this._key); this._key = null;
     }

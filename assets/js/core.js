@@ -408,7 +408,7 @@
     e.p = fetch(url).then((r) => (r.ok ? r.blob() : null)).then((b) => {
       if (b && b.size) e.src = URL.createObjectURL(/^audio\//.test(b.type) ? b : new Blob([b], { type: "audio/mpeg" }));
       return e.src;
-    }).catch(() => null);
+    }).catch(() => null).finally(() => { e.done = true; });
     blobs.set(url, e);
     if (blobs.size > BLOB_MAX) {
       const [k, old] = blobs.entries().next().value;
@@ -429,16 +429,33 @@
     const start = () => { if (started || my !== seq || !plan) return; started = true; plan.opt.onsent && plan.opt.onsent(i, plan.parts.length, part); };
     for (let k = 1; k <= 2; k++) { const nx = plan.parts[i + k]; if (nx && nx.url) warm(nx.url); }
     if (part.url) {
-      // 在线词典音频取不到（或 2.5 秒还没开始）就换下一个来源：内置朗读，最后系统语音
-      const fail = () => { if (my !== seq || part.url !== url) return; clearTimeout(wait); part.url = (part.alt || []).shift() || null; playAt(my, i); };
       const url = part.url;
+      // 这一段已经在后台下载了：等它下完（最多 4 秒），不再开第二个下载跟它抢网速
+      const pending = blobs.get(url);
+      if (pending && !pending.src && !pending.done && !part.waited) {
+        part.waited = true;
+        Promise.race([pending.p, new Promise((r) => setTimeout(r, 4000))]).then(() => playAt(my, i));
+        return;
+      }
+      const isYd = /^https?:\/\/dict\./.test(url);
+      // 在线词典音频取不到（或 0.9 秒还没开始）就换内置朗读，最后系统语音；之后 3 分钟单词直接用内置朗读
+      const fail = () => {
+        if (my !== seq || part.url !== url) return;
+        clearTimeout(wait);
+        if (isYd) ydBadUntil = Date.now() + 180e3;
+        part.url = (part.alt || []).shift() || null;
+        playAt(my, i);
+      };
+      if (isYd && part.alt && part.alt[0]) warm(part.alt[0]); // 备用的内置朗读同时取好，换过去不用再等
       el.onended = () => { clearTimeout(wait); playAt(my, i + 1); };
       el.onerror = fail;
-      el.onplaying = start;
+      el.onplaying = () => { if (isYd) ydBadUntil = 0; start(); };
       el.ontimeupdate = () => { if (el.currentTime > 0) start(); };
       el.src = ready(url) || url;
       el.defaultPlaybackRate = el.playbackRate = rate();
-      const wait = part.alt && part.alt.length ? setTimeout(() => { if (el.paused || el.readyState < 3) fail(); }, 2500) : 0;
+      // 有内置朗读可换：等 0.9 秒；只能换系统语音（文章里的普通词）：等 1.6 秒，有道最近慢就也只等 0.9 秒
+      const waitMs = part.alt && part.alt.length ? 900 : isYd ? (Date.now() < ydBadUntil ? 900 : 1600) : 0;
+      const wait = waitMs ? setTimeout(() => { if (el.paused || el.readyState < 3) fail(); }, waitMs) : 0;
       const pr = el.play();
       pr && pr.catch((err) => {
         if (my !== seq || part.url !== url) return;
@@ -485,12 +502,13 @@
   // 把一段文字拆成能播放的片段：整句有音频就用整句，否则按句子拆
   // 单词优先用有道词典的美式真人发音；重音随词性变的词（PRON 标了 1）用内置朗读
   const youdao = (w) => "https://dict.youdao.com/dictvoice?type=2&audio=" + encodeURIComponent(w);
+  let ydBadUntil = 0; // 有道刚刚超时或出错：这段时间里单词直接用内置朗读
   function partsOf(text) {
     const t = String(text).trim();
     const k = audioKey(t);
     if (/^[A-Za-z][A-Za-z'’-]*$/.test(t)) {
       const pr = PRON[t] || PRON[t.toLowerCase()];
-      if (pr && pr[1] && AUD.has(k)) return [{ text: t, url: clipUrl(k) }];
+      if (AUD.has(k) && ((pr && pr[1]) || Date.now() < ydBadUntil || navigator.onLine === false)) return [{ text: t, url: clipUrl(k) }];
       return [{ text: t, url: youdao(t), alt: AUD.has(k) ? [clipUrl(k)] : [] }];
     }
     if (AUD.has(k)) return [{ text: t, url: clipUrl(k) }];
@@ -505,6 +523,7 @@
       if (!p.url) return;
       if (/^https?:/.test(p.url)) fetch(p.url, { mode: "no-cors" }).catch(() => {});
       else warm(p.url);
+      if (p.alt && p.alt[0]) warm(p.alt[0]);
     });
   };
   tts.stop = () => {

@@ -44,6 +44,8 @@
 
   App.views.home = {
     title: "首页",
+    mount() { clearTimeout(this._w); this._w = setTimeout(() => App.cardsWarm && App.cardsWarm(), 1200); },
+    leave() { clearTimeout(this._w); },
     render() {
       const entry = (href, ic, title, en) => `
         <a class="entry card lg spec" href="${href}">
