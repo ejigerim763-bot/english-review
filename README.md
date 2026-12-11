@@ -72,7 +72,7 @@
 - **单词**：先播放有道词典的美式真人发音（在线获取，不随网站分发）。没网或取不到时，改用网站内置的朗读，最后才用系统语音。
 - **重音随词性变化的词**：console（动词，重音在后）直接用内置朗读，避免读成名词。
 - **音标**：来自 CMU 发音词典（美式），词典里没有的用 eSpeak NG 生成，个别词人工校对。音标写法和国内词典一致，例如 /əˈbʌndəns/。
-- **句子和段落**：用开源模型 Kokoro-82M 预先合成（`assets/audio`，共 659 段，约 14 MB），用普通音频播放，所以 iPhone 打开静音键也能听到。
+- **句子和段落**：用开源模型 Phonon 31M 的 Juniper 女声（美式）预先合成（`assets/audio`，共 659 段），用普通音频播放，所以 iPhone 打开静音键也能听到。这个模型在 Artificial Analysis 的盲听排行里高于之前用的 Kokoro，语调起伏更大、更有表现力；每一段都用语音识别核对过，读错或漏词的会换一次重新生成。
 - **iPhone 自动朗读**：第一次触摸屏幕时，网站会用一段静音解锁播放器，之后抽卡自动朗读才不会被浏览器拦下。
 
 ## 用法
@@ -131,12 +131,14 @@ python3 tools/build_articles.py path/to/English_Readings.docx
 
 重新生成朗读：
 1. 在浏览器里打开网站，从控制台把要朗读的文字导出到 `texts.json`（段落句子、重点句、加粗词、短语）。
-2. 从 HuggingFace 的 `onnx-community/Kokoro-82M-v1.0-ONNX` 下载 `onnx/model.onnx` 和声音文件，打包成 `voices.npz`。
-3. 运行：
+2. 从 HuggingFace 下载 `gradium/phonon-31m-en` 的文件（`model.q8.gguf`、`config.json` 和分词器文件）放进一个文件夹，再从 `gradium/phonon-voices` 下载 Juniper 的声音文件 `voices/NIWIOv5vTi5eRMj8.safetensors`。想自动核对读音，再下载 `Systran/faster-whisper-small.en`。
+3. 运行（需要 `pip install ptts numpy soundfile faster-whisper` 和 ffmpeg）：
 
 ```bash
-python3 tools/build_audio.py texts.json path/to/model_dir
+python3 tools/build_audio.py texts.json path/to/phonon-31m-en path/to/NIWIOv5vTi5eRMj8.safetensors path/to/faster-whisper-small.en
 ```
+
+脚本不会覆盖单个单词的音频（网站先放有道真人发音，内置的只作备用，沿用读音更稳的 Kokoro 版本）、动词 console 和省略号的静音。
 
 重新生成音标：从网站导出加粗词清单到 `words.json`，再运行（需要 `pip install cmudict phonemizer espeakng-loader`）：
 
@@ -160,5 +162,5 @@ node tools/build_icons.js path/to/@phosphor-icons/core/assets
 
 - 字体：Geist（OFL-1.1）、Newsreader（OFL-1.1）、得意黑 Smiley Sans（OFL-1.1，裁剪后改名为 HZD Display）
 - 图标：Phosphor Icons（MIT）
-- 朗读：Kokoro-82M（Apache-2.0）
+- 朗读：句子和短语用 Phonon 31M 与 Juniper 声音（Gradium，Apache-2.0）；单个单词的备用音频用 Kokoro-82M（Apache-2.0）
 - 音标：CMU Pronouncing Dictionary（BSD）、eSpeak NG（GPL-3.0，仅在生成数据时使用）

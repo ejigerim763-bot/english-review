@@ -1,5 +1,7 @@
 /* 离线缓存：页面和脚本联网优先（保证拿到新版本），字体、图标、朗读音频缓存优先 */
-const VERSION = "hzd-v8-20261211";
+const VERSION = "hzd-v9-20261211";
+// 朗读音频的缓存；换了配音就改名字，旧声音的缓存会在激活时删掉
+const AUDIO_CACHE = "hzd-audio-juniper";
 const SHELL = [
   "./", "index.html", "manifest.webmanifest",
   "assets/css/style.css",
@@ -15,7 +17,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== "hzd-audio").map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== AUDIO_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -51,7 +53,7 @@ async function sliceRange(req, resp) {
   });
 }
 async function audio(req) {
-  const c = await caches.open("hzd-audio");
+  const c = await caches.open(AUDIO_CACHE);
   let r = await c.match(req.url);
   if (!r) {
     r = await fetch(req.url);
