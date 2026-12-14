@@ -6,7 +6,12 @@
   let anim = null; // 下一次渲染时卡片怎么进场：flip / unflip / next
 
   const defaults = { unit: "all", art: "", type: "mix", order: "smart", size: 20, face: "en" };
-  const opts = () => Object.assign({}, defaults, App.pref("cards") || {});
+  const opts = () => {
+    const o = Object.assign({}, defaults, App.pref("cards") || {});
+    if (o.unit !== "all" && o.unit !== "custom" && !App.units.includes(+o.unit)) { o.unit = "all"; o.art = ""; } // 删掉的单元
+    if (o.art && !App.artById[o.art]) o.art = "";
+    return o;
+  };
   const setOpt = (k, v) => { const o = opts(); o[k] = v; if (k === "unit") o.art = ""; App.pref("cards", o); };
   const autoplay = () => App.S.autoplay !== false;
   const KIND = { new: "新词", review: "复习", learn: "再学", spot: "抽查" };
@@ -43,7 +48,8 @@
     if (id[0] === "w") {
       if (face === "zh") return `<div class="fc-zh">${esc(c.z)}</div><div class="fc-pos">${esc(c.p)}</div><div class="serif" style="font-size:26px;letter-spacing:.08em">${esc(c.ans[0] + " " + "_ ".repeat(Math.max(0, c.ans.length - 1)).trim())}</div>`;
       const ipa = App.ipa(c.head);
-      return `<div class="fc-word">${esc(c.head)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}<div class="fc-pos">${esc(c.p)}</div>`;
+      const hint = App.isLeech(id) && c.ctx ? `<div class="fc-hint"><span class="tag">易错</span>${App.ctxHTML(c)}</div>` : "";
+      return `<div class="fc-word">${esc(c.head)}</div>${ipa ? `<div class="ipa">${esc(ipa)}</div>` : ""}<div class="fc-pos">${esc(c.p)}</div>${hint}`;
     }
     if (face === "zh") return `<div class="fc-sent zh">${esc(c.zh)}</div>`;
     return `<div class="fc-sent">${esc(c.en)}</div>`;
@@ -131,7 +137,7 @@
         <div class="big">${s.learned.length}</div>
         <div class="legend3"><span>共 ${s.total} 张</span><span>错 ${s.wrong} 次</span><span>今天已学会 ${todayN} 个词</span></div>
         ${words.length ? `<div class="chips" style="justify-content:center;margin-top:18px">${words.slice(0, 12).map((id) => `<button class="tag hl" data-v="${esc(id.slice(2))}">${esc(App.cardById(id).head)}</button>`).join("")}${words.length > 12 ? `<a class="tag" href="#/words">+${words.length - 12}</a>` : ""}</div>` : ""}
-        ${probe.length ? `<div class="probe"><div class="muted small">这些词明天起再考两次，都一眼认出才打勾</div><div class="chips" style="justify-content:center;margin-top:8px">${probe.slice(0, 12).map((id) => `<button class="tag" data-v="${esc(id.slice(2))}">${esc(App.cardById(id).head)}</button>`).join("")}${probe.length > 12 ? `<a class="tag" href="#/words">+${probe.length - 12}</a>` : ""}</div></div>` : ""}
+        ${probe.length ? `<div class="probe"><div class="muted small">这些词 3 小时后再练一次；明天起再考两次，都一眼认出才打勾</div><div class="chips" style="justify-content:center;margin-top:8px">${probe.slice(0, 12).map((id) => `<button class="tag" data-v="${esc(id.slice(2))}">${esc(App.cardById(id).head)}</button>`).join("")}${probe.length > 12 ? `<a class="tag" href="#/words">+${probe.length - 12}</a>` : ""}</div></div>` : ""}
         <div class="sh-actions" style="justify-content:center;margin-top:26px">
           <button class="btn primary" data-act="again">再来一组</button>
           <a class="btn" href="#/words">${icon.bookmark}单词库</a>
@@ -161,7 +167,7 @@
     const chip = (key, val, label) => `<button class="chip ${String(o[key]) === String(val) ? "on" : ""}" data-opt="${key}" data-val="${val}">${label}</button>`;
     App.openSheet(`
       <div class="sh-title" id="sheet-title">范围</div>
-      <div class="opt-group"><div class="chips">${chip("unit", "all", "全部")}${[5, 6, 7, 8].map((u) => chip("unit", u, "Unit " + u)).join("")}${App.S.custom.length ? chip("unit", "custom", "我加的词") : ""}</div>
+      <div class="opt-group"><div class="chips">${chip("unit", "all", "全部")}${App.units.map((u) => chip("unit", u, "Unit " + u)).join("")}${App.S.custom.length ? chip("unit", "custom", "我加的词") : ""}</div>
         ${o.unit !== "custom" ? `<select class="select" data-opt-sel="art" style="margin-top:10px" aria-label="只看某一篇">
           <option value="">全部文章</option>
           ${arts.map((a) => `<option value="${a.id}" ${o.art === a.id ? "selected" : ""}>Unit ${a.unit} / ${esc(a.title)}</option>`).join("")}
@@ -186,6 +192,7 @@
     if (!sess || sess.empty || sess.i >= sess.queue.length) return;
     const card = $("#fcard");
     const toBack = !sess.flipped;
+    if (toBack && !sess.revealed && sess.shownAt) sess.thinkMs = performance.now() - sess.shownAt;
     const go = () => { sess.flipped = toBack; const first = toBack && !sess.revealed; sess.revealed = true; anim = toBack ? (first ? "reveal" : "flip") : "unflip"; App.rerender(true); };
     if (!card || !App.motion || !card.animate) return go();
     card.style.transition = "none";
@@ -209,6 +216,15 @@
     sess.queue.splice(pos, 0, id);
   }
 
+  // 认出来用了多久 → FSRS 评分：很快 4（很熟），正常 3，想了很久 2（吃力）。
+  // 中文面（看中文想英文）、句子卡给的时间更长；没翻面直接滑走的按从出现到评分的时间算
+  function gradeOf(id) {
+    const ms = sess.thinkMs != null ? sess.thinkMs : sess.shownAt ? performance.now() - sess.shownAt : 5000;
+    const slowCard = id[0] === "s" || faceOf(id) === "zh";
+    const fast = slowCard ? 4000 : 2500, slow = slowCard ? 15000 : 8000;
+    return ms < fast ? 4 : ms > slow ? 2 : 3;
+  }
+
   function rate(r) {
     if (!sess || sess.empty) return;
     const id = sess.queue[sess.i];
@@ -219,7 +235,7 @@
     if (!sess.seen.has(id)) {
       // 这一轮第一次见：算一次正式测验，更新长期记忆
       sess.seen.add(id);
-      const res = App.srs.first(id, r, sess.kind[id]);
+      const res = App.srs.first(id, r, sess.kind[id], r === 2 ? gradeOf(id) : 3);
       if (res.pass) leave = true;
       else { sess.failed[id] = 1; sess.need[id] = 2; sess.wrong++; requeue(id, r); }
     } else {
@@ -337,6 +353,9 @@
         else card.animate([{ transform: "translate3d(0, 26px, 0) scale(.9)", opacity: .4 }, { transform: "none", opacity: 1 }], { duration: 620, easing: App.SPRING_SOFT });
       }
       // 自动朗读：英文面在卡片出现时读；中文面在第一次翻到背面时读
+      if (card && sess && !sess.flipped && !sess.revealed && sess.shownId !== sess.queue[sess.i] + "@" + sess.i) {
+        sess.shownId = sess.queue[sess.i] + "@" + sess.i; sess.shownAt = performance.now(); sess.thinkMs = null;
+      }
       if (card && autoplay() && (anim === "next" || anim === null || anim === "reveal")) {
         const f = faceOf(sess.queue[sess.i]);
         const readNow = anim === "reveal" ? f === "zh" : !sess.flipped && f !== "zh";

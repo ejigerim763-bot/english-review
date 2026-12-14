@@ -11,6 +11,9 @@
  *      第一眼就认识，才在单词库里打勾。
  *   3. 已学会的词复习时答错，取消打勾，同样进入考察期。
  *   4. 每天从已学会的词里随机抽几个来考；离考试近时，下次复习不晚于考前一天。
+ *   5. 认出来花了多久也算进去：翻面前想得很快记为“很熟”，想了很久记为“吃力”（FSRS 的 Easy / Hard），
+ *      间隔随之拉长或缩短。
+ *   6. 复习顺序按“考试那天还记得的概率”从低到高；答错的词当天 3 小时后再练一次。
  */
 (function () {
   "use strict";
@@ -40,15 +43,16 @@
     return Math.min(s, W[11] * Math.pow(d, -W[12]) * (Math.pow(s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)));
   }
   const sSameDay = (s, g) => s * Math.exp(W[17] * (g - 3 + W[18])) * Math.pow(s, -W[19]);
-  // 更新记忆状态。g: 1 不认识，2 模糊（按失败算，但难度罚得轻些），3 认识
-  function fsrs(c, g, now) {
-    if (!c.s) { c.s = S0(g === 2 ? 1 : g); c.d = D0(g); c.last = now; return; }
+  // 更新记忆状态。g 是 FSRS 评分：1 忘了，2 吃力，3 认识，4 很熟；pass：这一次算不算想起来了。
+  // “模糊”按没想起来算（pass = false），难度却只按 2 加，比“不认识”罚得轻
+  function fsrs(c, g, now, pass = g >= 2) {
+    if (!c.s) { c.s = S0(pass ? g : 1); c.d = D0(g); c.last = now; return; }
     const days = Math.max(0, (now - (c.last || now)) / DAY);
     const sameDay = App.todayKey(new Date(c.last || 0)) === App.todayKey(new Date(now));
-    if (sameDay) c.s = Math.max(0.05, sSameDay(c.s, g === 3 ? 3 : 1));
+    if (sameDay) c.s = Math.max(0.05, sSameDay(c.s, pass ? g : 1));
     else {
       const r = Rt(days, c.s);
-      c.s = g === 3 ? sRecall(c.d, c.s, r, 3) : sForget(c.d, c.s, r);
+      c.s = pass ? sRecall(c.d, c.s, r, g) : sForget(c.d, c.s, r);
     }
     c.d = nextD(c.d, g);
     c.last = now;
@@ -111,6 +115,24 @@
   S().custom.forEach(addCustomObj);
   App.vocab.forEach(applyEdit);
 
+  /* ---------- 讲义删掉的内容（比如 Unit 8）：清掉对应的学习记录 ---------- */
+  (function prune() {
+    const s = S();
+    const has = (id) => !!App.cardById(id);
+    const before = JSON.stringify([Object.keys(s.cards).length, s.stars.length, s.hidden.length, s.mistakes.length]);
+    Object.keys(s.cards).forEach((id) => { if (!has(id)) delete s.cards[id]; });
+    s.stars = s.stars.filter(has);
+    s.hidden = s.hidden.filter(has);
+    Object.values(s.wlog).forEach((l) => { if (l && Array.isArray(l.n)) { l.n = l.n.filter(has); l.r = (l.r || []).filter(has); } });
+    s.mistakes = s.mistakes.filter((m) => {
+      if (m.p === "p6") return !!App.artById[String(m.ref).split("-")[0]];
+      if (/^s:/.test(m.ref)) return has(m.ref);
+      if (/^p:/.test(m.ref)) return !!App.phById[m.ref]; // 结构题
+      return vmap.has(m.ref);
+    });
+    if (JSON.stringify([Object.keys(s.cards).length, s.stars.length, s.hidden.length, s.mistakes.length]) !== before) App.save();
+  })();
+
   App.words = {
     isHidden: (id) => S().hidden.includes(id),
     setHidden(id, on) { const h = S().hidden, i = h.indexOf(id); if (on && i < 0) h.push(id); if (!on && i >= 0) h.splice(i, 1); App.save(); },
@@ -168,7 +190,7 @@
 
   /* 一轮里第一次见到这张卡时的评分：r = 0 不认识，1 模糊，2 认识
    * 返回 { pass: 这一轮是否直接放行 } */
-  App.srs.first = (id, r, kind) => {
+  App.srs.first = (id, r, kind, g = 3) => {
     const now = Date.now();
     const s = S();
     const isNew = !s.cards[id];
@@ -178,7 +200,7 @@
     const early = kind === "spot" && c.due > eod(); // 提前抽查的，认识就不改安排
     const today = todayKey();
     if (r === 2) {
-      if (!early) fsrs(c, 3, now);
+      if (!early) fsrs(c, g, now);
       if (isNew) { tick(id, c); c.due = dueAfter(daysFor(c.s)); }
       else if (c.ph === "prob") {
         // 考察期：每天最多记一次；今天刚答错过的，今天再认出来也不算（要隔天还记得）
@@ -190,7 +212,7 @@
       App.save();
       return { pass: true };
     }
-    fsrs(c, r === 0 ? 1 : 2, now);
+    fsrs(c, r === 0 ? 1 : 2, now, false);
     if (c.known) c.lapses++;
     if (kind === "spot") dayLog().spot++;
     c.known = false; c.ph = "prob"; c.ok = 0; c.fd = today;
@@ -199,7 +221,14 @@
     return { pass: false };
   };
   // 本轮错过的词达到要求、离开这一轮：仍是没学会，明天再考
-  App.srs.leaveRound = (id) => { const c = st(id); if (c && !c.known) { c.due = dueAfter(1); App.save(); } };
+  // 本轮错过、补够了次数的词：3 小时后再练一次（当天还来得及的话），否则明天。当天的再练不计入“两次一眼认出”
+  App.srs.leaveRound = (id) => {
+    const c = st(id);
+    if (!c || c.known) return;
+    const soon = Date.now() + 3 * 3600e3;
+    c.due = soon < eod() ? soon : dueAfter(1);
+    App.save();
+  };
   // 后面几次出现只记次数，不改长期安排
   App.srs.again = (id) => { const c = st(id); if (c) { c.reps++; c.seen = Date.now(); App.log("cards"); App.save(); } };
 
@@ -236,9 +265,18 @@
       return { queue: q, kind };
     }
     const learn = ids.filter((id) => { const c = st(id); return c && c.ph === "prob" && c.due <= end; }).sort((a, b) => st(a).due - st(b).due);
-    const due = ids.filter((id) => { const c = st(id); return c && c.ph === "rev" && c.due <= end; }).sort((a, b) => Rt((Date.now() - st(a).last) / DAY, st(a).s) - Rt((Date.now() - st(b).last) / DAY, st(b).s));
+    const due = ids.filter((id) => { const c = st(id); return c && c.ph === "rev" && c.due <= end; }).sort((a, b) => examRecall(a) - examRecall(b));
     let fresh = ids.filter((id) => !st(id));
     if (o.order === "random") fresh = App.shuffle(fresh);
+    else {
+      // 按课文顺序，但不出题的缩写、专有名词（TTFN、LOL 等）放最后；每 4 个词穿插 1 个重点句
+      const card = (id) => App.cardById(id);
+      const words = fresh.filter((id) => id[0] === "w" && !card(id).x), extra = fresh.filter((id) => id[0] === "w" && card(id).x);
+      const sents = fresh.filter((id) => id[0] === "s");
+      const mixed = [];
+      words.forEach((id, i) => { mixed.push(id); if (i % 4 === 3 && sents.length) mixed.push(sents.shift()); });
+      fresh = mixed.concat(sents, extra);
+    }
     const reviewedToday = (c) => c.seen && c.seen >= sod();
     const spotPool = ids.filter((id) => { const c = st(id); return c && c.known && c.due > end && !reviewedToday(c); });
     const spots = App.sample(spotPool, Math.min(Math.max(0, SPOT_PER_DAY - L.spot), spotPool.length, Math.max(2, Math.round(size / 6))));
@@ -274,4 +312,13 @@
   };
   // 记住的概率（给单词库显示用）
   App.srs.recall = (id) => { const c = st(id); if (!c || !c.s) return null; return Rt(Math.max(0, (Date.now() - c.last) / DAY), c.s); };
+  // 考试那天（已经考过就按现在）还记得的概率；没学过的按 0
+  function examRecall(id) {
+    const c = st(id);
+    if (!c || !c.s) return 0;
+    const t = Math.max(Date.now(), App.quizDate().getTime());
+    return Rt(Math.max(0, (t - c.last) / DAY), c.s);
+  }
+  App.srs.examRecall = examRecall;
+  App.srs.expected = (ids) => ids.reduce((n, id) => n + examRecall(id), 0);
 })();

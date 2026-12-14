@@ -1,5 +1,5 @@
 /* 离线缓存：页面和脚本联网优先（保证拿到新版本），字体、图标、朗读音频缓存优先 */
-const VERSION = "hzd-v10-20261211";
+const VERSION = "hzd-v11-20261214";
 // 朗读音频的缓存；换了配音就改名字，旧声音的缓存会在激活时删掉
 const AUDIO_CACHE = "hzd-audio-3";
 const SHELL = [

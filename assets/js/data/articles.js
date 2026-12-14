@@ -319,98 +319,6 @@ window.ARTICLES = [
     "t": "The risk led to Washington's decision to phase out Atlantic salmon farming by 2022. That's an important measure in my book. I'd like to stay wild, and take a **joyride**[^21] on the open road, for as long as I can."
    }
   ]
- },
- {
-  "id": "u8a",
-  "unit": 8,
-  "theme": "Technology: controllers or helpers?",
-  "title": "The Mozart in the machine",
-  "paras": [
-   {
-    "n": 1,
-    "t": "We have no idea what the job market will look like in 2050. It is generally agreed that machine learning and **robotics** will change almost every line of work — from producing yoghurt to teaching **yoga**. However, there are conflicting views about the nature of the change and how soon it will happen. Some believe that within a decade or two, billions of people will lose their jobs. Others maintain that even in the long run automation will keep generating new jobs and greater wealth for all."
-   },
-   {
-    "n": 2,
-    "t": "In the short term, AI and robotics are unlikely to completely **eliminate** human workers in some industries. Jobs that require **specialization** in a narrow range of **routinized** activities will be **automated**. But it will be much more difficult to replace humans with machines in jobs that require creativity. Take music, for example. We don't need humans to sell us music any more — we can download it directly from the music apps — but the composers, musicians, singers, and **DJs** are still flesh and blood. We rely on their creativity to produce music that we love."
-   },
-   {
-    "n": 3,
-    "t": "Nevertheless, in the long run no job will remain absolutely safe from automation. Even artists might be affected. We tend to think that the whole purpose of art is to connect us with our emotions or to inspire in us some new feeling. **Consequently**, when we come to **evaluate** art, we tend to judge it by its emotional impact on the audience. Yet if art is defined by human emotions, what might happen once external **algorithms** are able to understand and **manipulate** human emotions better than Shakespeare, Frida Kahlo, or Mozart?"
-   },
-   {
-    "n": 4,
-    "t": "After all, emotions are not some **mystical** phenomenon — they are the result of a **biochemical** process. Hence, in the not too distant future a machine-learning algorithm could analyze your **biometric** data, determine your personality type and your changing moods, and **calculate** the emotional impact that a particular song — even a particular musical key — is likely to have on you."
-   },
-   {
-    "n": 5,
-    "t": "Of all forms of art, music is most likely to be influenced by Big Data **analysis**, because both inputs and **outputs** can be analyzed by algorithms. The inputs are the mathematical patterns of sound waves, and the outputs are how the brain and body react. Within a few decades, an algorithm that goes over millions of musical experiences might learn to predict how particular inputs result in particular outputs."
-   },
-   {
-    "n": 6,
-    "t": "Suppose you just had a fight with your boyfriend. The algorithm in charge of your sound system will immediately identify your emotional change, and based on what it knows about you personally and about human psychology in general, it will play songs **tailored** to echo your **distress**. After helping you get in touch with the depths of your sadness, the algorithm would then play the one song in the world that is likely to cheer you up — perhaps because your subconscious connects it with a happy childhood memory that even you are not aware of. No human DJ could ever hope to match the skills of such AI. The next step is for the algorithm to start adjusting the songs and **melodies** themselves, changing them ever so slightly to fit your **peculiarity**. Perhaps you dislike a particular bit in an otherwise excellent song. The algorithm knows it because your heart skips a beat and your **oxytocin** levels drop slightly whenever you hear that annoying part. The algorithm could rewrite or edit out the part you do not like."
-   },
-   {
-    "n": 7,
-    "t": "In the long run, algorithms may learn how to **compose** entire tunes, playing on human emotions as if they were a piano keyboard. Using your biometric data the algorithms could even produce **personalized** melodies, which you alone in the entire universe would appreciate."
-   },
-   {
-    "n": 8,
-    "t": "Of course, personalized art might never catch on, because people will continue to prefer common hits[^22] that everybody likes. How can you dance or sing together to a tune nobody **besides** you knows? But algorithms could be very good at producing global hits. By using biometric data from millions of people, the algorithms could know how to produce a global hit that would get everyone dancing. If art is really about inspiring (or manipulating) human emotions, few if any human musicians will be able to compete with an algorithm."
-   },
-   {
-    "n": 9,
-    "t": "Will all this result in great art? That depends on the definition of art. If beauty is indeed in the ears of the listener[^23], then biometric algorithms stand a chance of producing the best art in history. If art is about something deeper than human emotions, then computers might not make very good artists. But nor do most humans. In order to enter the art market and replace many human composers and performers, algorithms won't have to begin by **surpassing** Mozart. It will be enough if they **outperform** some pop singers.[^24]"
-   }
-  ]
- },
- {
-  "id": "u8b",
-  "unit": 8,
-  "theme": "Technology: controllers or helpers?",
-  "title": "Why you like what you like",
-  "paras": [
-   {
-    "n": 1,
-    "t": "There may be nothing more self-defining[^25] than our tastes. Whether in food, wine, or romantic partners, our tastes represent our identity. So it made sense to me that my likes and dislikes were formed through careful thinking and **rational** decision-making — that is, through choices where I had some control."
-   },
-   {
-    "n": 2,
-    "t": "However, as I dug into the scientific literature[^26], I hit upon this astonishing and upsetting truth: Our actions are controlled by hidden **biological** forces — which is to say that we don't have much control over our personal tastes. Our behaviors and preferences are profoundly influenced by our **genetic** makeup, by factors in our environment that affect our genes, and by other genes forced into our systems by the **microbes** that live inside us."
-   },
-   {
-    "n": 3,
-    "t": "I realize that this sounds **ridiculous**. We're taught that we can be whatever we want to be, do whatever we want to do. **Intuitively**, it feels like we pick and choose the foods we like, or who we give our heart to. To suggest that we are just robots under the influence of unseen forces is crazy talk!"
-   },
-   {
-    "n": 4,
-    "t": "Several years ago I would have agreed. But after being questioned many times as to why I don't like many of the vegetables that most people find enjoyable, I felt like something was wrong with me. I am green with envy watching people **willingly** eat things like **broccoli**, because if someone tries to pass it to me, my body **recoils** in **horror**. Why don't I enjoy broccoli?"
-   },
-   {
-    "n": 5,
-    "t": "I wasn't choosing to hate these vegetables, so I set out to learn what could explain my **distaste**. Luckily, science was on the case. Researchers have found that about 25 percent of people might hate broccoli for the same reason I do. These people — my people — are called supertasters[^27]. We have **variations** in genes that build our **taste bud receptors**. One of those genes, TAS2R38, recognizes bitter chemicals like **thiourea**, which are **plentiful** in broccoli. My **DNA** gives me taste bud receptors that register thiourea as **disgusting**[^28]. This may be DNA's way of preventing me from eating harmful plants."
-   },
-   {
-    "n": 6,
-    "t": "This explanation of why I hate broccoli is both **reasonable** and disturbing. I am **relieved** that my distaste for certain vegetables is not my fault. But the relief soon turns to alarm as I wonder: What other things that define who I am are beyond my control? How much of me is really due to me?"
-   },
-   {
-    "n": 7,
-    "t": "How about my taste in women? Surely that must be under my control. Let's start with the basics: Why am I attracted to women instead of men? This was not a conscious decision; I was born this way. Besides, we seem to have an **innate** sense of the attributes we find **desirable** in a **mate**. Features such as a **shapely** mouth, **sparkling** eyes, and beautiful hair are widely appreciated as **attractive**."
-   },
-   {
-    "n": 8,
-    "t": "**Evolutionary** psychologists[^29] remind us that at our core, virtually everything we do emerges from a subconscious urge to survive and **reproduce** our genes, or lend support to others, such as family, who carry genes like our own. They further suggest that many of the physical traits that we consider attractive are signs of physical health and fitness — in other words, good genes."
-   },
-   {
-    "n": 9,
-    "t": "Science has also provided a little comfort as to why some people might reject you. A famous study had women sniffing the T-shirts worn by men and then ranking the smell. The more similar the men's and women's immune system genes were, the worse the T-shirt smelt to the women. There is a sound[^30] evolutionary explanation for this: If **parental** immune genes are too similar, the **offspring** will not be as well equipped to fight illnesses. In this case, genes used smell receptors as a way to judge whether a potential mate's DNA was a good match. Studies like this confirm that chemistry[^31] between people really is a thing. Perhaps we should not take another's romantic **disinterest** personally but view it more like **organ** rejection."
-   },
-   {
-    "n": 10,
-    "t": "Science has shown that you are not who you think you are. This realization is **disheartening** at first. But this is not to say that we're **destined** to be **slaves** of our DNA. DNA has built human beings a brain so **magnificent** that it has figured out DNA's game. Knowing the genetic basis of our negative behaviors should put us in a better position to control or **remedy** them. Accepting that other people have little choice in how they came to be should lead to more empathy and **compassion**. Perhaps, with the confidence that we are not in total control, we can resist the urge to praise or blame and seek understanding instead."
-   }
-  ]
  }
 ];
 window.NOTES = {
@@ -434,15 +342,5 @@ window.NOTES = {
  "18": "Here \"open-ocean net pens\" refers to areas enclosed by nets in the open sea for farming the salmon.",
  "19": "\"I'm excellent raw\" means \"I taste excellent when I am eaten raw.\"",
  "20": "Here \"sound\" means \"a narrow stretch of water forming an inlet or connecting two wider areas of water such as two seas or a sea and a lake.\"",
- "21": "Here \"take a joyride\" means \"swim for pleasure.\"",
- "22": "Here \"hit\" means \"a successful pop song or record.\" e.g. *They've just released an album of their greatest hits.*",
- "23": "\"Beauty is in the ears of the listener\" can be viewed as playing with words, as the original saying is \"beauty is in the eye of the beholder,\" meaning \"different people have different opinions about what is beautiful.\" Since the author is describing music, he makes the change so as to make the expression more suitable for the context.",
- "24": "The last two sentences imply that so long as algorithms can surpass pop music composers and singers, they will be able to enter the art market and replace many human composers and performers.",
- "25": "Here \"self-defining\" means \"defining oneself.\" The author thinks that one's tastes or preferences can be seen as reflecting what kind of person one is.",
- "26": "Here \"literature\" means \"pieces of writing or printed information on a particular subject.\" e.g. *I've read all the available literature in this field, but I still don't know where to start my essay.*",
- "27": "A supertaster is a person who tastes certain flavors and foods more strongly than other people.",
- "28": "The expression \"register ... as\" means \"enter sb.'s name into an official record as having some particular status.\" A noun or pronoun is used between \"register\" and \"as.\" Through the use of personification, the author vividly describes the fact that thiourea is identified as something disgusting by taste bud receptors. e.g. *We will first have to register you as a patient before we can begin any treatments.*",
- "29": "Evolutionary psychologists study human behaviors and sometimes even those of animals. In this branch of psychology, the characteristics that people display are directly attributed to the processes of internal evolutions that people go through.",
- "30": "Here \"sound\" means \"sensible or good, and likely to produce the right results.\" e.g. *His reasoning was perfectly sound, but he missed the point.*",
- "31": "Here \"chemistry\" means \"the complex emotional or psychological interaction between two people, typically when experienced as a powerful mutual attraction.\" e.g. *It's obvious that there is a very real chemistry between them.*"
+ "21": "Here \"take a joyride\" means \"swim for pleasure.\""
 };

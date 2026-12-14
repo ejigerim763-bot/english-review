@@ -9,8 +9,6 @@ window.STUDY = {
     u6b: "把本地饮食带上路",
     u7a: "让黑夜回归（摘要）",
     u7b: "对这条大鱼来说，家最好",
-    u8a: "机器里的莫扎特",
-    u8b: "你为什么喜欢你所喜欢的"
   },
 
   gists: {
@@ -91,29 +89,6 @@ window.STUDY = {
       "另一风险是养殖鲑逃逸：2017 年约 30 万条大西洋鲑逃出网箱，2018 年野外河流中又发现存活的大西洋鲑，加剧了对太平洋野生鲑的担忧。",
       "风险促使华盛顿州决定在 2022 年前逐步淘汰大西洋鲑养殖；三文鱼希望保持野性，在「大路」上尽情畅游。"
     ],
-    u8a: [
-      "没人知道 2050 年的就业市场会怎样：机器学习和机器人将改变几乎所有行业，但人们对变化的性质和速度看法不一。",
-      "短期内 AI 难以完全取代某些行业的人类：重复性、专门化的工作会被自动化，但需要创造力的工作（如音乐）难以被取代。",
-      "从长远看没有工作绝对安全，艺术家也不例外：如果艺术以情感来定义，一旦算法比莎士比亚、卡罗或莫扎特更懂得操纵情感，会怎样？",
-      "情绪不是神秘现象而是生化过程：未来算法可以分析你的生物特征数据，计算一首歌甚至一个调对你的情感影响。",
-      "音乐最可能受大数据分析影响：输入是声波的数学模式，输出是大脑和身体的反应，算法将学会预测二者的对应关系。",
-      "举例：和男友吵架后，算法先播放与你的痛苦共鸣的歌，再播放最能让你开心的那首，甚至微调歌曲以适应你的特点，人类 DJ 无法匹敌。",
-      "从长远看，算法可能学会作曲，像弹钢琴一样拨动人的情绪，甚至创作只属于你一个人的个性化旋律。",
-      "个性化艺术也许流行不起来，因为人们喜欢大家都爱的热门歌曲；但算法同样擅长利用海量数据制造全球热门。",
-      "这能否产生伟大的艺术取决于艺术的定义；算法不必先超越莫扎特，只要胜过一些流行歌手，就足以进入艺术市场。"
-    ],
-    u8b: [
-      "品味最能定义自我；作者原以为自己的好恶来自理性思考，是自己能掌控的选择。",
-      "但科学文献揭示了一个令人震惊的事实：我们的行为和偏好深受基因、环境因素和体内微生物的影响，我们对品味并没有多少控制权。",
-      "这听起来很荒谬：我们被教导可以成为任何想成为的人，直觉上也觉得是自己在挑选喜欢的食物和爱人。",
-      "作者以前也这么想，但总被问为什么不爱吃蔬菜，开始怀疑自己；看别人乐意吃西兰花令他羡慕，自己却本能地抗拒。",
-      "他开始探究原因：约 25% 的人是「超级味觉者」，TAS2R38 基因让味蕾受体把西兰花中的硫脲识别为恶心的苦味，这可能是 DNA 防止人吃有害植物的方式。",
-      "这一解释合理却令人不安：讨厌蔬菜不是他的错，令他宽慰；但随之而来的是惊恐：还有多少定义「我」的东西超出了我的控制？",
-      "那么择偶品味呢？被异性吸引并非有意识的决定；我们天生就知道伴侣身上哪些特征有吸引力。",
-      "进化心理学家认为，我们几乎一切行为都源于生存和繁衍基因的潜意识冲动；被视为有吸引力的特征往往是健康和「好基因」的标志。",
-      "T 恤气味实验：男女免疫基因越相似，女性越觉得男性 T 恤难闻，因为父母免疫基因太相似，后代抵抗疾病的能力会变弱；被拒绝时不必太往心里去。",
-      "科学表明你并不是你以为的那个人，这起初令人沮丧，但我们并非注定是 DNA 的奴隶：了解行为的基因基础能帮助我们控制或纠正负面行为，也应让我们多些同理心。"
-    ]
   },
 
   /* 重点句：a 文章, p 段落号, en 原文, zh 译文, k 关键结构 */
@@ -159,22 +134,6 @@ window.STUDY = {
     {a: "u7b", p: 7, en: "Few fish lend themselves to such a variety of ways of cooking: I can be eaten smoked, roasted and grilled.", zh: "很少有鱼适合如此多样的烹饪方式：我可以烟熏、烘烤或炙烤着吃。", k: ["lend oneself to 适合于", "a variety of 各种各样的"]},
     {a: "u7b", p: 8, en: "That's when the Norwegians, trying to find a way to sell their surplus of farmed salmon, persuaded Japanese consumers to incorporate my raw flesh into their sushi-eating customs.", zh: "就在那时，挪威人为了给过剩的养殖三文鱼找销路，说服日本消费者把生三文鱼肉纳入他们吃寿司的习惯中。", k: ["persuade sb. to do", "incorporate A into B", "a surplus of"]},
     {a: "u7b", p: 9, en: "Some farmers looking to cut corners give me too many antibiotics that tend to leave me with environmental toxins.", zh: "一些想偷工减料的养殖户给我用了过多抗生素，往往使我体内残留环境毒素。", k: ["cut corners 偷工减料", "leave sb. with sth."]},
-
-    {a: "u8a", p: 1, en: "It is generally agreed that machine learning and robotics will change almost every line of work — from producing yoghurt to teaching yoga.", zh: "人们普遍认为，机器学习和机器人技术将改变几乎每一个行业，从生产酸奶到教瑜伽。", k: ["It is generally agreed that…", "line of work 行业", "from… to…"]},
-    {a: "u8a", p: 2, en: "In the short term, AI and robotics are unlikely to completely eliminate human workers in some industries.", zh: "短期内，人工智能和机器人技术不太可能在某些行业中完全取代人类员工。", k: ["in the short term 短期内", "be unlikely to do"]},
-    {a: "u8a", p: 3, en: "Nevertheless, in the long run no job will remain absolutely safe from automation.", zh: "然而，从长远来看，没有哪种工作能完全免于自动化。", k: ["in the long run 从长远看", "safe from 免受…的"]},
-    {a: "u8a", p: 3, en: "Consequently, when we come to evaluate art, we tend to judge it by its emotional impact on the audience.", zh: "因此，当我们评价艺术时，往往根据它对观众的情感冲击来判断。", k: ["come to do 开始做", "tend to do", "judge… by…", "impact on"]},
-    {a: "u8a", p: 6, en: "No human DJ could ever hope to match the skills of such AI.", zh: "没有哪个人类 DJ 能指望比得上这样的人工智能。", k: ["match 比得上"]},
-    {a: "u8a", p: 8, en: "Of course, personalized art might never catch on, because people will continue to prefer common hits that everybody likes.", zh: "当然，个性化艺术可能永远流行不起来，因为人们会继续偏爱人人都喜欢的热门歌曲。", k: ["catch on 流行起来", "prefer"]},
-    {a: "u8a", p: 9, en: "In order to enter the art market and replace many human composers and performers, algorithms won't have to begin by surpassing Mozart.", zh: "要进入艺术市场并取代许多人类作曲家和表演者，算法不必一开始就超越莫扎特。", k: ["begin by doing 以…开始", "won't have to 不必"]},
-
-    {a: "u8b", p: 2, en: "However, as I dug into the scientific literature, I hit upon this astonishing and upsetting truth: Our actions are controlled by hidden biological forces — which is to say that we don't have much control over our personal tastes.", zh: "然而，当我深入研究科学文献时，我偶然发现了一个令人震惊又沮丧的事实：我们的行为受隐藏的生物力量控制，也就是说，我们对个人品味没有多少控制权。", k: ["dig into 深入研究", "hit upon 偶然发现", "which is to say 也就是说", "have control over"]},
-    {a: "u8b", p: 4, en: "I am green with envy watching people willingly eat things like broccoli, because if someone tries to pass it to me, my body recoils in horror.", zh: "看着别人心甘情愿地吃西兰花之类的东西，我羡慕得不得了，因为如果有人想把它递给我，我的身体会吓得往后缩。", k: ["be green with envy 非常嫉妒", "recoil in horror 吓得退缩"]},
-    {a: "u8b", p: 5, en: "I wasn't choosing to hate these vegetables, so I set out to learn what could explain my distaste.", zh: "我并不是主动选择讨厌这些蔬菜的，于是我开始探究是什么导致了我的厌恶。", k: ["set out to do 着手做", "distaste 厌恶"]},
-    {a: "u8b", p: 6, en: "I am relieved that my distaste for certain vegetables is not my fault.", zh: "我很欣慰，我对某些蔬菜的厌恶并不是我的错。", k: ["be relieved that…", "distaste for"]},
-    {a: "u8b", p: 9, en: "Perhaps we should not take another's romantic disinterest personally but view it more like organ rejection.", zh: "也许我们不该把别人对自己没有爱意当成针对个人，而应更多地把它看作一种器官排斥。", k: ["take sth. personally 认为针对个人", "not… but… 不是…而是…"]},
-    {a: "u8b", p: 10, en: "But this is not to say that we're destined to be slaves of our DNA.", zh: "但这并不是说我们注定要成为 DNA 的奴隶。", k: ["this is not to say that… 这并不是说", "be destined to do 注定"]},
-    {a: "u8b", p: 10, en: "Knowing the genetic basis of our negative behaviors should put us in a better position to control or remedy them.", zh: "了解我们负面行为的基因基础，应该能让我们更好地控制或纠正这些行为。", k: ["put sb. in a better position to do", "remedy 纠正"]}
   ],
 
   /* 短语与结构：a 文章, m 原文中出现的写法（不区分大小写）, h 原形, z 释义 */
@@ -256,38 +215,6 @@ window.STUDY = {
     {a: "u7b", m: "cut corners", h: "cut corners", z: "偷工减料，走捷径"},
     {a: "u7b", m: "phase out", h: "phase out", z: "逐步淘汰"},
     {a: "u7b", m: "in my book", h: "in one's book", z: "在某人看来"},
-
-    {a: "u8a", m: "line of work", h: "line of work", z: "行业，职业"},
-    {a: "u8a", m: "in the long run", h: "in the long run", z: "从长远来看"},
-    {a: "u8a", m: "In the short term", h: "in the short term", z: "短期内"},
-    {a: "u8a", m: "flesh and blood", h: "flesh and blood", z: "血肉之躯，真人"},
-    {a: "u8a", m: "in charge of", h: "in charge of", z: "负责，掌管"},
-    {a: "u8a", m: "get in touch with", h: "get in touch with", z: "与…取得联系；体会到"},
-    {a: "u8a", m: "cheer you up", h: "cheer sb. up", z: "使某人振作"},
-    {a: "u8a", m: "skips a beat", h: "sb.'s heart skips a beat", z: "心跳漏了一拍"},
-    {a: "u8a", m: "edit out", h: "edit out", z: "删掉"},
-    {a: "u8a", m: "playing on", h: "play on", z: "利用（情感、弱点）"},
-    {a: "u8a", m: "catch on", h: "catch on", z: "流行起来"},
-    {a: "u8a", m: "few if any", h: "few if any", z: "即使有也很少"},
-    {a: "u8a", m: "stand a chance of", h: "stand a chance of doing", z: "有可能做到"},
-    {a: "u8a", m: "begin by surpassing", h: "begin by doing", z: "以…开始"},
-
-    {a: "u8b", m: "dug into", h: "dig into", z: "深入研究"},
-    {a: "u8b", m: "hit upon", h: "hit upon", z: "偶然发现，突然想到"},
-    {a: "u8b", m: "which is to say", h: "which is to say", z: "也就是说"},
-    {a: "u8b", m: "pick and choose", h: "pick and choose", z: "挑挑拣拣"},
-    {a: "u8b", m: "give our heart to", h: "give one's heart to", z: "爱上某人"},
-    {a: "u8b", m: "green with envy", h: "be green with envy", z: "非常嫉妒"},
-    {a: "u8b", m: "recoils in horror", h: "recoil in horror", z: "吓得往后缩"},
-    {a: "u8b", m: "set out to", h: "set out to do", z: "着手做，开始做"},
-    {a: "u8b", m: "on the case", h: "on the case", z: "正在处理此事"},
-    {a: "u8b", m: "beyond my control", h: "beyond one's control", z: "超出某人的控制"},
-    {a: "u8b", m: "due to", h: "due to", z: "由于"},
-    {a: "u8b", m: "lend support to", h: "lend support to", z: "支持"},
-    {a: "u8b", m: "take another's romantic disinterest personally", h: "take sth. personally", z: "认为…是针对个人"},
-    {a: "u8b", m: "this is not to say that", h: "this is not to say that…", z: "这并不是说"},
-    {a: "u8b", m: "destined to be", h: "be destined to do", z: "注定"},
-    {a: "u8b", m: "put us in a better position to", h: "put sb. in a better position to do", z: "让某人更有条件做…"}
   ],
 
   /* 阅读理解：a 文章, q 题干, o 选项, r 正确选项下标, why 解析 */
@@ -319,16 +246,6 @@ window.STUDY = {
     {a: "u7b", q: "Why does a salmon born far up the Yukon River grow larger and fatter?", o: ["It is given more antibiotics.", "It needs strength and fat to swim home against the strong current.", "It spends its whole life in the Pacific Ocean.", "Fishermen feed it in net pens."], r: 1, why: "第 4 段：I will need enough strength and fat to swim home against the Yukon's strong current."},
     {a: "u7b", q: "If you see \"wild Atlantic salmon\" on a menu in North America, it is probably ________.", o: ["the most delicious salmon", "imported from Japan", "illegal fish or false information", "caught at the Yukon's mouth"], r: 2, why: "第 5 段：If you see \"wild Atlantic salmon\" on a menu in North America, you're getting illegal fish, or false information."},
     {a: "u7b", q: "Why did Washington decide to phase out Atlantic salmon farming?", o: ["Farmed salmon became less popular.", "Escaped Atlantic salmon might threaten the wild Pacific salmon population.", "Norwegians stopped buying salmon.", "The fish farms were too expensive to run."], r: 1, why: "第 10–11 段：逃逸的大西洋鲑可能 overtake 太平洋鲑，endangering my already fragile oceangoing population；The risk led to Washington's decision…"},
-
-    {a: "u8a", q: "Which jobs will be most difficult for machines to take over in the short term?", o: ["Jobs selling music.", "Jobs that require specialization in routinized activities.", "Jobs that require creativity.", "Jobs producing yoghurt."], r: 2, why: "第 2 段：it will be much more difficult to replace humans with machines in jobs that require creativity."},
-    {a: "u8a", q: "Why is music most likely to be influenced by Big Data analysis?", o: ["Musicians already use computers to compose.", "Both its inputs and outputs can be analyzed by algorithms.", "People listen to music every day.", "Music apps sell more songs than humans."], r: 1, why: "第 5 段：because both inputs and outputs can be analyzed by algorithms."},
-    {a: "u8a", q: "In the example in Para. 6, what would the algorithm do first after your fight with your boyfriend?", o: ["Play a song that cheers you up.", "Play songs tailored to echo your distress.", "Turn off the music.", "Ask a human DJ for help."], r: 1, why: "第 6 段：it will play songs tailored to echo your distress. After helping you get in touch with the depths of your sadness, the algorithm would then play the one song… to cheer you up."},
-    {a: "u8a", q: "What does the author imply in the last paragraph?", o: ["Algorithms must surpass Mozart before entering the art market.", "Computers will never make good artists.", "Algorithms only need to outperform some pop singers to replace many human musicians.", "Most humans are great artists."], r: 2, why: "第 9 段：algorithms won't have to begin by surpassing Mozart. It will be enough if they outperform some pop singers.（见注释 24）"},
-
-    {a: "u8b", q: "What did the author originally believe about his tastes?", o: ["They were controlled by microbes.", "They were formed through careful thinking and rational decision-making.", "They were the same as everyone else's.", "They were decided by his parents."], r: 1, why: "第 1 段：my likes and dislikes were formed through careful thinking and rational decision-making."},
-    {a: "u8b", q: "Why does the author hate broccoli?", o: ["He had a bad experience with broccoli as a child.", "His taste bud receptors register thiourea in broccoli as disgusting.", "Broccoli is a harmful plant.", "He chooses to dislike all vegetables."], r: 1, why: "第 5 段：My DNA gives me taste bud receptors that register thiourea as disgusting."},
-    {a: "u8b", q: "What does the T-shirt study show?", o: ["Women prefer men whose immune genes are similar to their own.", "The more similar the immune genes, the worse the T-shirt smelt to the women.", "Smell has nothing to do with attraction.", "Men can judge women's DNA by smell."], r: 1, why: "第 9 段：The more similar the men's and women's immune system genes were, the worse the T-shirt smelt to the women."},
-    {a: "u8b", q: "What is the author's conclusion?", o: ["We are slaves of our DNA and can do nothing about it.", "Knowing the genetic basis of our behaviors can help us control them and be more understanding.", "Science has nothing to tell us about human behavior.", "We should blame others for their negative behaviors."], r: 1, why: "第 10 段：Knowing the genetic basis of our negative behaviors should put us in a better position to control or remedy them… should lead to more empathy and compassion."}
   ],
 
   examParts: [

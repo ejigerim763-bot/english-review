@@ -10,6 +10,7 @@
   const hard = App.isLeech;
   const fmtDay = (k) => { const [y, m, d] = k.split("-").map(Number); return `${m}月${d}日`; };
   const keyOf = (t) => App.todayKey(new Date(t));
+  const unitPref = () => { const u = App.pref("wu") || "all"; return u === "all" || u === "custom" || App.units.includes(+u) ? u : "all"; };
 
   function heat() {
     const L = App.S.wlog;
@@ -37,7 +38,7 @@
   }
 
   function listHTML() {
-    const f = App.pref("wf") || "all", u = App.pref("wu") || "all";
+    const f = App.pref("wf") || "all", u = unitPref();
     let list = App.vocab.slice();
     if (day) {
       const L = App.S.wlog[day] || { n: [], r: [] };
@@ -60,7 +61,7 @@
     const st = App.srs.stats(ids);
     const L = App.srs.dayLog();
     const today = L.n.concat(L.r).filter((id) => id[0] === "w").length;
-    const f = App.pref("wf") || "all", u = App.pref("wu") || "all";
+    const f = App.pref("wf") || "all", u = unitPref();
     const dl = day && App.S.wlog[day];
     const chip = (key, val, label) => `<button class="chip ${(key === "wu" ? u : f) === val ? "on" : ""}" data-${key}="${val}">${label}</button>`;
     return `
@@ -70,7 +71,7 @@
           <div class="wb-big"><b>${st.known}</b><span>/ ${st.total}</span></div>
           <a class="btn primary" href="#/cards?go=1">开始背</a>
         </div>
-        <div class="wb-meta"><span class="tag hl">今天 +${today}</span><span class="tag">待复习 ${st.dueToday}</span><span class="tag">明天 ${st.dueTomorrow}</span><span class="tag">没学 ${st.fresh}</span></div>
+        <div class="wb-meta"><span class="tag hl">今天 +${today}</span><span class="tag">待复习 ${st.dueToday}</span><span class="tag">明天 ${st.dueTomorrow}</span><span class="tag">没学 ${st.fresh}</span>${App.daysLeft() > 0 ? `<span class="tag" title="按每个词的记忆模型估算">考试时预计记得 ${Math.round(App.srs.expected(ids))} 个</span>` : ""}</div>
         <div class="wb-bar"><i style="width:${(st.known / Math.max(1, st.total)) * 100}%"></i><i class="l" style="width:${(st.learning / Math.max(1, st.total)) * 100}%"></i></div>
         <div class="heat" role="group" aria-label="最近 21 天每天学会的词">${heat()}</div>
         <div class="heat-label">${day ? `${fmtDay(day)}学会 ${dl ? dl.n.concat(dl.r).filter((id) => id[0] === "w").length : 0} 个${dl && dl.r.filter((id) => id[0] === "w").length ? `，其中 ${dl.r.filter((id) => id[0] === "w").length} 个是忘了又学会的` : ""}<button class="link" data-day="${day}">看全部</button>` : "最近 21 天"}</div>
@@ -80,7 +81,7 @@
         <label class="search"><span>${icon.search}</span><input class="input" id="wq" type="search" placeholder="搜索单词或释义" value="${esc(q)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <div class="seg">${[["all", "全部"], ["known", "已学会"], ["todo", "没学会"], ["hard", "易错"], ["star", "收藏"]].map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-wf="${k}">${l}</button>`).join("")}</div>
       </div>
-      <div class="chips scroll" style="margin-bottom:12px">${chip("wu", "all", "全部单元")}${[5, 6, 7, 8].map((x) => chip("wu", String(x), "Unit " + x)).join("")}${App.S.custom.length ? chip("wu", "custom", "我加的") : ""}</div>`}
+      <div class="chips scroll" style="margin-bottom:12px">${chip("wu", "all", "全部单元")}${App.units.map((x) => chip("wu", String(x), "Unit " + x)).join("")}${App.S.custom.length ? chip("wu", "custom", "我加的") : ""}</div>`}
       <div class="wlist card" id="wlist">${listHTML()}</div>`;
   }
 
@@ -93,7 +94,7 @@
     const next = c && c.due && c.due > Date.now() ? new Date(c.due) : null;
     App.openSheet(`
       <div class="sh-head"><button class="icon-btn glass" data-say="${esc(v.head)}" aria-label="发音">${icon.speak}</button><div class="sh-word grow" id="sheet-title">${esc(v.head)}</div></div>
-      <div class="sh-meta">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ""}<span class="tag ${s === "known" ? "hl" : ""}">${STATE_LABEL[s]}</span>${s === "learning" && c ? `<span>考察 ${App.num(c.ok)} / 2</span>` : ""}${next ? `<span>下次复习 ${next.getMonth() + 1}月${next.getDate()}日</span>` : ""}${App.srs.recall(v.id) != null ? `<span>记住概率 ${Math.round(App.srs.recall(v.id) * 100)}%</span>` : ""}${c ? `<span>背过 ${App.num(c.reps)} 次</span>` : ""}</div>
+      <div class="sh-meta">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ""}<span class="tag ${s === "known" ? "hl" : ""}">${STATE_LABEL[s]}</span>${s === "learning" && c ? `<span>考察 ${App.num(c.ok)} / 2</span>` : ""}${next ? `<span>下次复习 ${next.getMonth() + 1}月${next.getDate()}日</span>` : ""}${App.srs.recall(v.id) != null ? `<span>现在记得的概率 ${Math.round(App.srs.recall(v.id) * 100)}%</span>${App.daysLeft() > 0 ? `<span>考试那天 ${Math.round(App.srs.examRecall(v.id) * 100)}%</span>` : ""}` : ""}${c ? `<span>背过 ${App.num(c.reps)} 次</span>` : ""}</div>
       <form class="wform" id="wform">
         <div class="field"><label for="f-z">释义</label><input class="input" id="f-z" name="z" value="${esc(v.z)}"></div>
         <div class="wform-2">

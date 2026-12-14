@@ -31,7 +31,7 @@
       <div class="rows">
         ${list.slice(0, 120).map((m) => `<div class="mistake card">
           <div class="row"><span class="tag">${PNAME[m.p] || m.p}</span><span class="spacer"></span>
-            ${App.vByKey.get(m.ref) ? `<button class="btn sm ghost" data-v="${esc(m.ref)}">考点</button>` : ""}
+            ${App.vByKey.get(m.ref) ? `<button class="btn sm ghost" data-v="${esc(m.ref)}">考点</button>` : App.phById[m.ref] ? `<button class="btn sm ghost" data-ph="${esc(m.ref)}">考点</button>` : ""}
             <button class="icon-btn" data-rm="${esc(m.p)}|${esc(m.ref)}" aria-label="移出错题本">${icon.trash}</button></div>
           <div class="q">${esc(m.q)}</div>
           <div class="a"><b>${esc(m.a)}</b>　<s>${esc(m.u)}</s></div>
@@ -67,7 +67,7 @@
       ${row(icon.wave, "语速", `<label class="rate-ctl"><input type="range" min="0.6" max="1.4" step="0.05" value="${App.num(App.S.rate, 1)}" data-set="rate" aria-label="朗读语速"><span class="num">${App.num(App.S.rate, 1).toFixed(2)}×</span></label>`)}
       ${row(icon.download, "离线朗读", `<div class="dl-bar progress hide" id="dl-bar"><i style="width:0"></i></div><button class="btn sm" data-act="offline" id="dl-btn">下载</button>`)}
       ${voices.length ? row(icon.ear, "备用语音", `<select class="select" data-set="voice" style="max-width:200px;min-height:38px;padding:6px 12px"><option value="">自动</option>${voices.map((v) => `<option ${App.S.voice === v.name ? "selected" : ""} value="${esc(v.name)}">${esc(v.name)}</option>`).join("")}</select>`) : ""}
-      ${row(icon.upload, "同步进度", `<button class="btn sm" data-act="export">${icon.copy}复制</button><button class="btn sm" data-act="import">粘贴</button>`)}
+      ${row(icon.upload, "备份进度", `<button class="btn sm" data-act="backup">${icon.download}备份</button><button class="btn sm" data-act="restore">恢复</button>`)}
       ${row(icon.redo, "重置进度", `<button class="btn sm ghost red" data-act="reset">重置</button>`)}
     </div>`;
   }
@@ -90,6 +90,88 @@
     else { App.toast("朗读已全部存到本机，没网也能用", "ok"); btn.textContent = "已下载"; }
   }
 
+  /* ---------- 备份与恢复 ----------
+   * 进度码 = "HZD1:" + base64(JSON)。存成文件：手机上弹出系统分享（存到“文件”、iCloud，或发给微信文件传输助手），
+   * 电脑上直接下载；恢复时选这个文件，或粘贴进度码。导入前用 sanitizeState 逐项检查。 */
+  const progressCode = () => "HZD1:" + btoa(unescape(encodeURIComponent(JSON.stringify(App.S))));
+  const markBackup = () => { App.S.lastBackup = Date.now(); App.save(true); };
+  async function backupFile() {
+    const code = progressCode();
+    const d = new Date();
+    const name = `hzd-backup-${App.todayKey(d)}.txt`; // 用英文文件名：有的浏览器会丢掉中文文件名
+    const file = new File([code], name, { type: "text/plain" });
+    try {
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: "划重点进度备份" });
+        markBackup(); App.toast("已备份", "ok"); App.rerender(true);
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // 用户取消了分享
+    }
+    try {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      markBackup(); App.toast("备份文件已下载，换设备时选这个文件恢复", "ok"); App.rerender(true);
+    } catch (e) { showCode(code); } // 内置浏览器不支持下载：退回复制进度码
+  }
+  function importCode(text) {
+    try {
+      const v = String(text || "").trim();
+      if (!v || v.length > 3e6) return false;
+      const data = App.sanitizeState(JSON.parse(decodeURIComponent(escape(atob(v.replace(/^HZD1:/, "").replace(/\s+/g, ""))))));
+      if (!data) return false;
+      App.S = data; App.save(true);
+      App.closeSheet(); App.toast("进度已恢复", "ok");
+      setTimeout(() => location.reload(), 700); // 重新加载，让单词库的修改和自定义词生效
+      return true;
+    } catch (err) { return false; }
+  }
+  function showCode(code) {
+    markBackup();
+    App.openSheet(`<div class="sh-title" id="sheet-title">进度码</div><p class="muted small">长按全选复制，存到备忘录或发给自己。</p><textarea class="textarea" readonly style="font-size:12px;min-height:200px">${esc(code)}</textarea>`);
+  }
+  function backupSheet() {
+    App.openSheet(`<div class="sh-title" id="sheet-title">备份进度</div>
+      <p class="muted small">进度只存在这台设备上。存一份备份，换手机、清了浏览器数据都能找回来。</p>
+      <div class="sh-actions"><button class="btn primary" data-bk="file">${icon.download}存成文件</button><button class="btn" data-bk="code">${icon.copy}复制进度码</button></div>`, {
+      mount(r) {
+        r.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-bk]");
+          if (!b) return;
+          if (b.dataset.bk === "file") { App.closeSheet(); backupFile(); return; }
+          const code = progressCode();
+          const done = () => { markBackup(); App.closeSheet(); App.toast("进度码已复制，存好它就是备份", "ok"); App.rerender(true); };
+          if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, () => showCode(code)); else showCode(code);
+        });
+      }
+    });
+  }
+  function restoreSheet() {
+    App.openSheet(`<div class="sh-title" id="sheet-title">恢复进度</div>
+      <p class="muted small">会覆盖这台设备上现在的进度。</p>
+      <div class="sh-actions" style="margin-top:10px"><button class="btn primary" id="rs-file">选择备份文件</button></div>
+      <p class="muted small" style="margin:16px 0 6px">或者粘贴进度码：</p>
+      <textarea class="textarea" id="imp" placeholder="HZD1:..." style="font-size:13px"></textarea>
+      <div class="sh-actions"><button class="btn" id="imp-go">导入进度码</button></div>`, {
+      mount(r) {
+        r.querySelector("#rs-file").addEventListener("click", () => {
+          const inp = document.createElement("input");
+          inp.type = "file"; inp.accept = ".txt,text/plain";
+          inp.addEventListener("change", () => {
+            const f = inp.files && inp.files[0];
+            if (!f || f.size > 3e6) return App.toast("这不是网站的备份文件");
+            f.text().then((t) => { if (!importCode(t)) App.toast("这不是网站的备份文件"); }, () => App.toast("读不了这个文件"));
+          });
+          inp.click();
+        });
+        r.querySelector("#imp-go").addEventListener("click", () => { if (!importCode(r.querySelector("#imp").value)) App.toast("进度码无效，请完整复制后再粘贴"); });
+      }
+    });
+  }
+
   // 有进度、但 3 天没备份时提醒
   App.needsBackup = () => Object.keys(App.S.cards).length >= 10 && (!App.S.lastBackup || Date.now() - App.S.lastBackup > 3 * App.DAY);
   function safetyHTML() {
@@ -98,9 +180,9 @@
     const lb = App.S.lastBackup ? new Date(App.S.lastBackup) : null;
     return `<section class="safety card">
       <div class="safety-top"><span class="entry-ic">${icon.upload}</span><div class="grow"><b>进度只存在这台设备上</b><span>${lb ? `上次备份 ${lb.getMonth() + 1}月${lb.getDate()}日` : "还没备份过"}</span></div></div>
-      <p>浏览器会清理长期不用的网站数据，iPhone 上 7 天不打开就可能清掉。添加到主屏幕，再定期复制进度码存好。</p>
+      <p>浏览器会清理长期不用的网站数据，iPhone 上 7 天不打开就可能清掉。添加到主屏幕，再隔几天备份一次（存成文件，换设备时选它恢复）。</p>
       <div class="sh-actions" style="margin-top:12px">
-        <button class="btn sm primary" data-act="export">${icon.copy}备份进度</button>
+        <button class="btn sm primary" data-act="backupfile">${icon.download}备份到文件</button>
         ${App.standalone ? "" : `<button class="btn sm" data-act="install">${icon.download}添加到主屏幕</button>`}
       </div>
     </section>`;
@@ -162,33 +244,9 @@
         if (act === "install") installSheet();
         if (act === "offline") goOffline(t.closest("[data-act]"));
         if (act === "reset") App.ask("重置全部学习进度？卡片记录、已读段落、错题和收藏都会清空，不能撤销。", "重置进度", () => { App.resetAll(); App.toast("已重置"); App.rerender(true); }, true);
-        if (act === "export") {
-          App.S.lastBackup = Date.now(); App.save(true);
-          const code = "HZD1:" + btoa(unescape(encodeURIComponent(JSON.stringify(App.S))));
-          const done = () => { App.toast("进度码已复制，存好它就是备份", "ok"); App.rerender(true); };
-          if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, () => showCode(code));
-          else showCode(code);
-        }
-        if (act === "import") {
-          App.openSheet(`<div class="sh-title" id="sheet-title">粘贴进度码</div>
-            <p class="muted small">会覆盖这台设备上的进度。</p>
-            <textarea class="textarea" id="imp" placeholder="HZD1:..." style="margin-top:10px;font-size:13px"></textarea>
-            <div class="sh-actions"><button class="btn primary" id="imp-go">导入进度</button></div>`, {
-            mount(r) {
-              r.querySelector("#imp-go").addEventListener("click", () => {
-                const v = r.querySelector("#imp").value.trim();
-                try {
-                  if (v.length > 2e6) throw 0;
-                  const data = App.sanitizeState(JSON.parse(decodeURIComponent(escape(atob(v.replace(/^HZD1:/, "").replace(/\s+/g, ""))))));
-                  if (!data) throw 0;
-                  App.S = data; App.save(true);
-                  App.closeSheet(); App.toast("进度已导入", "ok");
-                  setTimeout(() => location.reload(), 700); // 重新加载，让单词库的修改和自定义词生效
-                } catch (err) { App.toast("进度码无效，请完整复制后再粘贴"); }
-              });
-            }
-          });
-        }
+        if (act === "backup") backupSheet();
+        if (act === "backupfile") backupFile();
+        if (act === "restore") restoreSheet();
       });
       root.addEventListener("input", (e) => {
         const k = e.target.dataset.set;
@@ -197,9 +255,6 @@
       root.addEventListener("change", (e) => {
         if (e.target.dataset.set === "voice") { App.S.voice = e.target.value; App.save(); App.toast("已切换备用语音"); }
       });
-      function showCode(code) {
-        App.openSheet(`<div class="sh-title" id="sheet-title">进度码</div><p class="muted small">长按全选复制。</p><textarea class="textarea" readonly style="font-size:12px;min-height:200px">${esc(code)}</textarea>`);
-      }
     }
   };
 })();

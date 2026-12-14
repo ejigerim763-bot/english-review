@@ -152,7 +152,7 @@
       const v = d.prefs[k];
       if (k === "cards" && isObj(v)) {
         o.prefs.cards = {
-          unit: ["all", "custom", "5", "6", "7", "8", 5, 6, 7, 8].includes(v.unit) ? String(v.unit) : "all",
+          unit: ["all", "custom"].concat(App.units.map(String)).includes(String(v.unit)) ? String(v.unit) : "all",
           art: ART.test(v.art) ? v.art : "",
           type: ["mix", "w", "s"].includes(v.type) ? v.type : "mix",
           order: ["smart", "random", "weak", "star"].includes(v.order) ? v.order : "smart",
@@ -256,6 +256,7 @@
   /* ---------- 数据索引 ---------- */
   const A = window.ARTICLES, ST = window.STUDY;
   App.arts = A;
+  App.units = Array.from(new Set(A.map((a) => a.unit))).sort((x, y) => x - y); // 讲义里还保留的单元
   App.artById = Object.fromEntries(A.map((a) => [a.id, a]));
   App.notes = window.NOTES;
   App.unitTheme = {};

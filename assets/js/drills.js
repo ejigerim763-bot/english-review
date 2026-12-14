@@ -6,10 +6,40 @@
   const partById = Object.fromEntries(PARTS.map((p) => [p.id, p]));
   const st = {}; // 每个题型当前这一组的状态
 
-  const DEF_SCOPE = { p1: [5, 6, 7], p2: [5, 6, 7, 8], p3: [5, 6, 7], p4: [5, 6, 7, 8], p5: [5, 6, 7] };
-  const scopeOf = (pid) => App.pref("scope_" + pid) || DEF_SCOPE[pid];
-  const testable = (units) => App.vocab.filter((v) => !v.x && v.ctx && units.includes(v.unit));
+  const DEF_SCOPE = { p1: App.units, p2: App.units, p3: App.units, p4: App.units, p5: App.units };
+  // 只保留还存在的单元（以前选过 Unit 8 的设置自动去掉）
+  const scopeOf = (pid) => { const sc = (App.pref("scope_" + pid) || []).filter((u) => App.units.includes(u)); return sc.length ? sc : DEF_SCOPE[pid]; };
   const firstUpper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const reEsc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // 一个词（整词、不分大小写）在一段文字里出现几次
+  const occ = (text, w) => (String(text).match(new RegExp("(^|[^A-Za-z'’-])" + reEsc(w) + "(?![A-Za-z'’-])", "gi")) || []).length;
+  // 原句里答案只出现一次，挖空后才不会在别处露出来
+  const testable = (units) => App.vocab.filter((v) => !v.x && v.ctx && units.includes(v.unit) && occ(v.ctx.text, v.ans) === 1);
+  // 判分时忽略大小写、弯引号、首尾空格和句末标点
+  const normAns = (x) => String(x || "").trim().toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, " ").replace(/[.,!?;:"]+$/, "");
+
+  // 近义：中文释义里有相同的实义字（永恒 / 永久、深刻 / 深远），这样的两个词不同时出现在选项里，免得两个都说得通
+  const STOPZH = new Set("的地得了着之某人使被性化者物子一不有于与和或及是在为对把从个们其所这那很更最太等".split(""));
+  const zhSet = (v) => new Set(Array.from(String(v.z || "").replace(/[（(][^）)]*[）)]/g, "")).filter((c) => /[\u4e00-\u9fff]/.test(c) && !STOPZH.has(c)));
+  const near = (a, b) => { const A = zhSet(a); for (const c of zhSet(b)) if (A.has(c)) return true; return false; };
+  // 同一词族（词条的“词族”“搭配”里提到对方）
+  const related = (a, b) => occ((a.f || "") + " " + (a.c || ""), b.head) > 0 || occ((b.f || "") + " " + (b.c || ""), a.head) > 0;
+
+  // 抽题：错过的、抽卡里还没记牢的更常出现（按权重随机抽，不重复）
+  function weightOf(ref, pid) {
+    let w = 1;
+    if (App.S.mistakes.some((m) => m.p === pid && m.ref === ref)) w += 3;
+    const id = "w:" + ref, c = App.cardState(id);
+    if (c) {
+      if (!c.known) w += 1.5;
+      if (c.lapses) w += 1;
+      const r = App.srs.recall(id);
+      if (r != null && r < 0.85) w += 1;
+    }
+    return w;
+  }
+  const pickW = (pool, n, refOf, pid) => pool.map((x) => ({ x, key: Math.pow(Math.random(), 1 / weightOf(refOf(x), pid)) }))
+    .sort((a, b) => b.key - a.key).slice(0, n).map((o) => o.x);
 
   function formClass(v) {
     const s = v.ans;
@@ -19,7 +49,8 @@
     return v.p;
   }
   function distractors(v, n, units) {
-    const all = App.vocab.filter((x) => !x.x && x.k !== v.k && x.ans !== v.ans && x.single === v.single);
+    const all = App.vocab.filter((x) => !x.x && !x.custom && x.k !== v.k && x.ans.toLowerCase() !== v.ans.toLowerCase() && x.single === v.single
+      && !near(x, v) && !related(x, v) && !occ(v.ctx.text, x.ans));
     const fc = formClass(v);
     const tiers = [
       all.filter((x) => formClass(x) === fc && units.includes(x.unit)),
@@ -29,7 +60,7 @@
     ];
     const out = [];
     for (const t of tiers) {
-      for (const x of shuffle(t)) { if (out.length >= n) break; if (!out.some((o) => o.k === x.k)) out.push(x); }
+      for (const x of shuffle(t)) { if (out.length >= n) break; if (!out.some((o) => o.k === x.k || near(o, x))) out.push(x); }
       if (out.length >= n) break;
     }
     return out;
@@ -42,7 +73,7 @@
 
   function scopeHTML(pid) {
     const sc = scopeOf(pid);
-    return `<div class="scope">${[5, 6, 7, 8].map((u) => `<button class="chip ${sc.includes(u) ? "on" : ""}" data-scope="${u}">Unit ${u}</button>`).join("")}</div>`;
+    return `<div class="scope">${App.units.map((u) => `<button class="chip ${sc.includes(u) ? "on" : ""}" data-scope="${u}">Unit ${u}</button>`).join("")}</div>`;
   }
   function toggleScope(pid, u) {
     let sc = scopeOf(pid).slice();
@@ -73,53 +104,301 @@
   }
 
   /* ================= Part II 词汇与结构 ================= */
+  // 结构题：固定搭配里的介词 / 副词、固定句型。干扰项逐个核对过：放回原句都不成立
+  // （比如 make it to 也对，所以 make it into 不拿 to 当干扰项；in contrast 也对，by contrast 不拿 in）
+  const STRUCT = [
+    [6, "to", ["at", "for", "on"]], [7, "with", ["to", "for", "at"]], [8, "for", ["to", "at", "on"]],
+    [9, "for", ["at", "with", "of"]], [13, "to", ["for", "from", "with"]], [14, "between", ["among", "from", "of"]],
+    [16, "into", ["for", "at", "on"]], [18, "as", ["than", "but", "like"]], [20, "with", ["to", "for", "at"]],
+    [22, "on", ["to", "for", "at"]], [25, "to", ["with", "on", "into"]], [26, "to", ["at", "with", "on"]],
+    [28, "to become", ["becoming", "became", "become"]], [31, "with", ["to", "for", "about"]], [33, "in", ["to", "with", "at"]],
+    [34, "for", ["to", "with", "at"]], [35, "with", ["to", "for", "at"]], [36, "to", ["of", "with", "by"]],
+    [37, "with", ["to", "by", "for"]], [39, "to", ["for", "at", "in"]], [41, "of", ["at", "with", "for"]],
+    [42, "at", ["in", "on", "for"]], [44, "noticing", ["to notice", "notice", "noticed"]], [45, "from", ["to", "of", "with"]],
+    [46, "on", ["in", "at", "to"]], [47, "for", ["as", "to", "with"]], [5, "reflecting", ["to reflect", "reflect", "reflected"]],
+    [50, "of", ["from", "with", "for"]], [53, "to ask", ["asking", "ask", "asked"]], [54, "in", ["on", "at", "to"]],
+    [55, "on", ["in", "at", "to"]], [57, "into", ["onto", "for", "at"]], [60, "to", ["with", "at", "in"]],
+    [63, "against", ["to", "for", "with"]], [64, "to", ["with", "at", "for"]], [67, "to", ["for", "with", "into"]],
+    [68, "for", ["at", "on", "by"]], [70, "out", ["off", "over", "up"]], [21, "out", ["up", "off", "over"]],
+    [62, "in", ["at", "on", "by"]], [49, "for", ["in", "at", "on"]], [23, "on", ["in", "at", "by"]],
+    [66, "by", ["on", "at", "for"]], [30, "from", ["by", "at", "in"]], [56, "on", ["in", "at", "for"]],
+    [10, "in", ["on", "at", "by"]], [4, "in", ["at", "to", "on"]]
+  ];
+  // 在原文里找到短语所在的句子，定位要挖掉的那一段
+  function structItem([pi, b, o]) {
+    const ph = App.phrases[pi];
+    if (!ph) return null;
+    const m = ph.m.toLowerCase();
+    for (const para of App.artById[ph.a].paras) {
+      const at = para.plain.toLowerCase().indexOf(m);
+      if (at < 0) continue;
+      const seg = para.plain.slice(at, at + m.length);
+      const re = new RegExp("\\b" + reEsc(b) + "\\b", "gi");
+      let mm, rel = -1;
+      while ((mm = re.exec(seg))) rel = mm.index;
+      const sen = para.sents.find((x) => at >= x.s && at < x.e);
+      if (rel < 0 || !sen) return null;
+      const i = at + rel - sen.s, ans = para.plain.substr(at + rel, b.length);
+      const cap = i === 0;
+      const opts = shuffle([ans].concat(o.map((x) => (cap ? firstUpper(x) : x))));
+      return { kind: "s", ref: "p:" + pi, unit: ph.unit, text: sen.text, i, len: b.length, opts, zh: null, r: opts.indexOf(ans),
+        head: ph.h, z: ph.z, src: App.srcLabel(ph.a, para.n), pick: null };
+    }
+    return null;
+  }
+  // 词汇题的干扰项：每个词人工挑了 3 个放回原句一定不成立的（词性、单复数、时态一致；
+  // a / an 后面的空也照顾到了）。没有挑过的（比如自己加的词）才用自动挑选。
+  const DIST = {
+    "console": ["overcook", "migrate", "impose"],
+    "heal": ["overtake", "migrate", "overcook"],
+    "coincidence": ["selfie", "lexicon", "monologue"],
+    "therapy": ["despair", "coincidence", "acronym"],
+    "proposed": ["munched", "backfired", "thrived"],
+    "fleeting": ["eligible", "interior", "accelerated"],
+    "betrayal": ["acronym", "crowdfunding", "linguistics"],
+    "companionship": ["acronym", "grief", "bibliotherapist"],
+    "insight": ["acronym", "appearance", "excess"],
+    "monologue": ["cyberbullying", "appearance", "coincidence"],
+    "interior": ["worrisome", "prevalent", "dainty"],
+    "universality": ["jargon", "plot", "bibliotherapist"],
+    "timelessness": ["slang", "retirement", "linguistics"],
+    "subconscious": ["fictional", "empathetic", "timeless"],
+    "ease": ["overcook", "flop", "console"],
+    "empathetic": ["coastal", "subconscious", "eligible"],
+    "mild symptoms": ["chafing dishes", "iceberg lettuce", "directory assistance"],
+    "bibliotherapist": ["lexicon", "monologue", "memoir"],
+    "grieving": ["spawning", "spraying", "skittering"],
+    "plot": ["selfie", "longevity", "timelessness"],
+    "fictional": ["moist", "tropical", "worrisome"],
+    "retirement": ["crowdfunding", "linguistics", "monologue"],
+    "transience": ["acronym", "selfie", "bibliotherapist"],
+    "messy": ["organic", "windup", "interior"],
+    "grief": ["crowdfunding", "jargon", "longevity"],
+    "despair": ["memoir", "acronym", "appearance"],
+    "memoir": ["retirement", "acronym", "jargon"],
+    "narrative": ["selfie", "cyberbullying", "acronym"],
+    "optimistic": ["eligible", "unworldly", "accelerated"],
+    "slang": ["despair", "companionship", "betrayal"],
+    "abbreviations": ["cucumbers", "triangles", "highways"],
+    "stretched": ["munched", "backfired", "originated"],
+    "crowdfunding": ["companionship", "memoir", "despair"],
+    "selfie": ["longevity", "coincidence", "memoir"],
+    "cyberbullying": ["monologue", "longevity", "transience"],
+    "pre-existing": ["messy", "subconscious", "accelerated"],
+    "engagement": ["bibliotherapist", "transience", "coincidence"],
+    "accelerated": ["eligible", "interior", "empathetic"],
+    "lexicon": ["memoir", "transience", "grief"],
+    "traced": ["perused", "thrived", "blurred"],
+    "directory assistance": ["mild symptoms", "golden yolks", "chafing dishes"],
+    "blurred": ["thrived", "backfired", "perused"],
+    "distinction": ["selfie", "bibliotherapist", "despair"],
+    "prevalent": ["fuzzy", "messy", "empathetic"],
+    "linguistics": ["memoir", "betrayal", "crowdfunding"],
+    "acronym": ["longevity", "retirement", "despair"],
+    "longevity": ["monologue", "bibliotherapist", "cyberbullying"],
+    "eligible": ["worrisome", "messy", "timeless"],
+    "revisited": ["munched", "thrived", "blurred"],
+    "usage": ["retirement", "acronym", "distinction"],
+    "mainstream": ["pinkish", "grave", "worrisome"],
+    "fuzzy": ["empathetic", "rocky", "subconscious"],
+    "appearance": ["memoir", "bibliotherapist", "grief"],
+    "jargon": ["therapy", "memoir", "betrayal"],
+    "timeless": ["pinkish", "messy", "interior"],
+    "impose": ["overcook", "melt", "migrate"],
+    "dislikes": ["diners", "triangles", "cucumbers"],
+    "worrisome": ["rocky", "dainty", "empathetic"],
+    "fascinating": ["pre-existing", "interior", "prevalent"],
+    "remaking": ["spawning", "skittering", "grieving"],
+    "whole wheat": ["mild symptoms", "directory assistance", "domesticated breed"],
+    "ham": ["loyalty", "dime", "conservatism"],
+    "grilled": ["devoted", "far-reaching", "permanent"],
+    "toasted": ["profound", "cultured", "unworldly"],
+    "historians": ["earbuds", "triangles", "predictions"],
+    "resourcefulness": ["toothpick", "zucchini", "disposal"],
+    "immigration": ["dime", "mayonnaise", "calculus"],
+    "globalization": ["mayonnaise", "dime", "ham"],
+    "tuna": ["conscience", "calculus", "loyalty"],
+    "originated": ["perused", "munched", "blurred"],
+    "conserve": ["melt", "flop", "overtake"],
+    "excess": ["gravy", "doctorate", "dime"],
+    "leftovers": ["earbuds", "historians", "predictions"],
+    "mayonnaise": ["elegance", "conservatism", "realization"],
+    "lettuce": ["combination", "excess", "globalization"],
+    "conventions": ["cucumbers", "wrappers", "toxins"],
+    "turnover": ["mayonnaise", "environmentalism", "confession"],
+    "canned": ["profound", "far-reaching", "cultured"],
+    "downside": ["zucchini", "doctorate", "dorm"],
+    "popularity": ["dime", "gravy", "zucchini"],
+    "unintended": ["mealy", "toasted", "cultured"],
+    "scraps": ["conventions", "historians", "expats"],
+    "conscience": ["dorm", "toothpick", "mayonnaise"],
+    "environmentalism": ["toothpick", "mayonnaise", "elegance"],
+    "chafing dishes": ["mild symptoms", "directory assistance", "sea turtles"],
+    "triangles": ["historians", "canteens", "conventions"],
+    "toothpick": ["popularity", "loyalty", "motivation"],
+    "combination": ["tuna", "doctorate", "dorm"],
+    "elegance": ["conscience", "realization", "calculus"],
+    "permanent": ["pinkish", "mealy", "tropical"],
+    "cuisine": ["motivation", "doctorate", "dime"],
+    "conservatism": ["dorm", "zucchini", "calculus"],
+    "loyalty": ["mayonnaise", "doctorate", "turnover"],
+    "dainty": ["unworldly", "permanent", "profound"],
+    "doctorate": ["gravy", "turnover", "crunch"],
+    "mystery": ["dime", "sustenance", "disposal"],
+    "bun": ["conscience", "dorm", "conservatism"],
+    "gravy": ["loyalty", "conscience", "environmentalism"],
+    "classic": ["unworldly", "grave", "pinkish"],
+    "filling": ["profound", "far-reaching", "devoted"],
+    "munched": ["granted", "proposed", "traced"],
+    "canteens": ["earbuds", "predictions", "historians"],
+    "dime": ["confession", "dorm", "doctorate"],
+    "expats": ["earbuds", "triangles", "wrappers"],
+    "confession": ["zucchini", "gravy", "loyalty"],
+    "devoted": ["mealy", "grilled", "toasted"],
+    "insatiable cravings": ["chafing dishes", "directory assistance", "sea turtles"],
+    "tropical": ["unworldly", "empathetic", "permanent"],
+    "challenging": ["grilled", "pinkish", "free-range"],
+    "calculus": ["gravy", "dime", "toothpick"],
+    "adjusting": ["spawning", "spraying", "remaking"],
+    "dorm": ["calculus", "loyalty", "dime"],
+    "zucchini": ["mayonnaise", "doctorate", "loyalty"],
+    "cucumbers": ["historians", "earbuds", "highways"],
+    "disposal": ["popularity", "gravy", "tuna"],
+    "perused": ["granted", "thrived", "originated"],
+    "mealy": ["profound", "unworldly", "coastal"],
+    "pinkish": ["unworldly", "profound", "mainstream"],
+    "iceberg lettuce": ["insatiable cravings", "directory assistance", "mild symptoms"],
+    "wrappers": ["expats", "conventions", "predictions"],
+    "peels": ["canteens", "predictions", "expats"],
+    "unworldly": ["pinkish", "free-range", "windup"],
+    "cultured": ["toasted", "canned", "pinkish"],
+    "realization": ["toothpick", "mayonnaise", "disposal"],
+    "granted": ["munched", "thrived", "blurred"],
+    "motivation": ["globalization", "conservatism", "doctorate"],
+    "golden yolks": ["chafing dishes", "directory assistance", "mild symptoms"],
+    "crunch": ["toothpick", "downside", "conscience"],
+    "organic": ["permanent", "profound", "unworldly"],
+    "free-range": ["profound", "unworldly", "grave"],
+    "participating": ["spawning", "skittering", "spraying"],
+    "earbuds": ["predictions", "canteens", "conventions"],
+    "melt": ["overcook", "console", "impose"],
+    "sustenance": ["downside", "mystery", "crunch"],
+    "profound": ["pinkish", "mealy", "tropical"],
+    "far-reaching": ["pinkish", "toasted", "dainty"],
+    "grave": ["mealy", "dainty", "tropical"],
+    "predictions": ["cucumbers", "earbuds", "peels"],
+    "cabin": ["belly", "fattiness", "surplus"],
+    "rhythm": ["belly", "cabin", "fattiness"],
+    "migrate": ["overcook", "incorporate", "impose"],
+    "sea turtles": ["directory assistance", "whole wheat", "mild symptoms"],
+    "habitat": ["cod", "marketing", "surplus"],
+    "solitude": ["surplus", "marketing", "flesh"],
+    "salmon": ["marketing", "rhythm", "blessing"],
+    "pals": ["triangles", "antibiotics", "predictions"],
+    "skittering": ["grieving", "remaking", "participating"],
+    "highways": ["toxins", "antibiotics", "abbreviations"],
+    "windup": ["moist", "coastal", "mainstream"],
+    "spraying": ["grieving", "remaking", "participating"],
+    "flop": ["overcook", "console", "impose"],
+    "magnetic": ["moist", "windup", "subconscious"],
+    "classification": ["flesh", "cabin", "habitat"],
+    "rainbow trout": ["golden yolks", "whole wheat", "directory assistance"],
+    "rocky": ["windup", "profound", "fictional"],
+    "staple": ["belly", "rhythm", "fattiness"],
+    "spawning": ["grieving", "remaking", "participating"],
+    "cod": ["joyride", "blessing", "cabin"],
+    "backfired": ["perused", "munched", "revisited"],
+    "coastal": ["worrisome", "pinkish", "timeless"],
+    "thrived": ["perused", "proposed", "blurred"],
+    "abundance": ["habitat", "belly", "marketing"],
+    "blessing": ["flesh", "cabin", "classification"],
+    "diners": ["triangles", "toxins", "conventions"],
+    "fattiness": ["joyride", "blessing", "staple"],
+    "moist": ["coastal", "empathetic", "unworldly"],
+    "overcook": ["flop", "migrate", "impose"],
+    "roasted": ["magnetic", "accelerated", "timeless"],
+    "surplus": ["solitude", "cabin", "belly"],
+    "incorporate": ["flop", "migrate", "console"],
+    "flesh": ["habitat", "joyride", "cabin"],
+    "marketing": ["belly", "solitude", "rhythm"],
+    "antibiotics": ["highways", "dislikes", "triangles"],
+    "toxins": ["abbreviations", "pals", "expats"],
+    "overtake": ["flop", "melt", "console"],
+    "fragile": ["windup", "magnetic", "optimistic"],
+    "belly": ["rhythm", "classification", "staple"],
+    "domesticated breed": ["directory assistance", "whole wheat", "mild symptoms"],
+    "joyride": ["cod", "habitat", "staple"]
+  };
+  // 副词、感叹词放回原句几乎都说得通，四选一不够准，只在 Part IV 拼写里考
+  const NO_P2 = new Set(["paradoxically", "continually", "grimly", "specifically", "exquisitely", "alas"]);
+  const byAns = (w) => App.vocab.find((x) => x.ans.toLowerCase() === w);
+  function vocabItem(v, units) {
+    const atStart = v.ctx.i === 0;
+    const lab = (x) => (atStart ? firstUpper(x.ans) : x.ans);
+    const cur = (DIST[v.k] || []).map(byAns).filter((x) => x && x.k !== v.k);
+    const all = shuffle([v].concat(cur.length === 3 ? cur : distractors(v, 3, units)));
+    return { kind: "v", ref: v.k, unit: v.unit, text: v.ctx.text, i: v.ctx.i, len: v.ctx.len, opts: all.map(lab), zh: all.map((x) => x.zh1),
+      r: all.indexOf(v), head: v.head, p: v.p, z: v.z, c: v.c, src: App.srcLabel(v.a, v.pn), pick: null };
+  }
+  const blankText = (it) => it.text.slice(0, it.i) + "______" + it.text.slice(it.i + it.len);
+
   const P2 = {
     gen(q) {
       const units = scopeOf("p2");
-      let pool = testable(units);
-      if (q.from === "mistakes") { const keys = new Set(App.S.mistakes.filter((m) => m.p === "p2").map((m) => m.ref)); pool = App.vocab.filter((v) => keys.has(v.k) && v.ctx); }
-      const items = sample(pool, 10).map((v) => ({ v, opts: shuffle([v].concat(distractors(v, 3, units))), pick: null }));
-      return { items, i: 0, done: false, from: q.from };
+      let vpool = testable(units).filter((v) => !NO_P2.has(v.k)), spool = STRUCT.map(structItem).filter((x) => x && units.includes(x.unit));
+      if (q.from === "mistakes") {
+        const refs = new Set(App.S.mistakes.filter((m) => m.p === "p2").map((m) => m.ref));
+        vpool = App.vocab.filter((v) => refs.has(v.k) && v.ctx);
+        spool = STRUCT.map(structItem).filter((x) => x && refs.has(x.ref));
+      }
+      // 一组 10 题：7 道词汇 + 3 道结构（像试卷一样两类都练到）
+      let ns = Math.min(spool.length, q.from === "mistakes" ? Math.max(3, 10 - vpool.length) : 3);
+      const nv = Math.min(vpool.length, 10 - ns);
+      ns = Math.min(spool.length, 10 - nv);
+      const vs = pickW(vpool, nv, (v) => v.k, "p2").map((v) => vocabItem(v, units));
+      const ss = pickW(spool, ns, (x) => x.ref, "p2");
+      return { items: shuffle(vs.concat(ss)), i: 0, done: false, from: q.from };
     },
     render(s) {
-      if (s.i >= s.items.length) return summaryHTML("p2", s.items.length, s.items.filter((x) => x.pick === x.v.k).length, s.items.filter((x) => x.pick !== x.v.k));
-      const it = s.items[s.i], v = it.v, answered = it.pick != null;
-      const atStart = v.ctx.i === 0;
-      const lab = (o) => (atStart ? firstUpper(o.ans) : o.ans);
+      if (!s.items.length) return `<div class="empty card">错题都练完了</div>`;
+      if (s.i >= s.items.length) return summaryHTML("p2", s.items.length, s.items.filter((x) => x.pick === x.r).length, s.items.filter((x) => x.pick !== x.r));
+      const it = s.items[s.i], answered = it.pick != null;
+      const t = it.text;
+      const sent = esc(t.slice(0, it.i)) + `<span class="blank-line">${answered ? esc(it.opts[it.r]) : "&nbsp;"}</span>` + esc(t.slice(it.i + it.len));
       return `<div class="qcard card">
-        <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>Unit ${v.unit}</span></div>
-        <div class="q-sent">${blankSentence(v, answered ? lab(v) : "")}</div>
+        <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>${it.kind === "s" ? "结构" : "词汇"} · Unit ${it.unit}</span></div>
+        <div class="q-sent">${sent}</div>
         <div class="opts ${answered ? "done" : ""}">
           ${it.opts.map((o, j) => {
-            const cls = answered ? (o.k === v.k ? "right" : o.k === it.pick ? "wrong" : "") : "";
-            return `<button class="opt ${cls}" data-pick="${esc(o.k)}"><span class="L">${"ABCD"[j]}</span>${esc(lab(o))}${answered ? `<span class="oz">${esc(o.zh1)}</span>` : ""}</button>`;
+            const cls = answered ? (j === it.r ? "right" : j === it.pick ? "wrong" : "") : "";
+            return `<button class="opt ${cls}" data-pick="${j}"><span class="L">${"ABCD"[j]}</span>${esc(o)}${answered && it.zh ? `<span class="oz">${esc(it.zh[j])}</span>` : ""}</button>`;
           }).join("")}
         </div>
         ${answered ? `<div class="q-foot">
-          <span class="verdict ${it.pick === v.k ? "ok" : "no"}">${it.pick === v.k ? icon.ok + "答对了" : icon.no + "答错了"}</span>
+          <span class="verdict ${it.pick === it.r ? "ok" : "no"}">${it.pick === it.r ? icon.ok + "答对了" : icon.no + "答错了"}</span>
           <span class="spacer"></span>
-          <button class="btn sm" data-v="${esc(v.k)}">考点</button>
+          <button class="btn sm" ${it.kind === "s" ? `data-ph="${esc(it.ref)}"` : `data-v="${esc(it.ref)}"`}>考点</button>
           <button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一题" : "看结果"}</button>
         </div>
-        <div class="explain"><b>${esc(v.head)}</b> ${esc(v.p)} ${esc(v.z)}${v.c ? `　搭配：${esc(v.c)}` : ""}<br><span class="faint">出自 ${esc(App.srcLabel(v.a, v.pn))}</span></div>` : ""}
+        <div class="explain"><b>${esc(it.head)}</b> ${it.p ? esc(it.p) + " " : ""}${esc(it.z)}${it.c ? `　搭配：${esc(it.c)}` : ""}<br><span class="faint">出自 ${esc(it.src)}</span></div>` : ""}
       </div>`;
     },
-    pick(s, k) {
+    pick(s, j) {
       const it = s.items[s.i];
       if (it.pick != null) return;
-      it.pick = k;
-      if (k !== it.v.k) App.addMistake({ p: "p2", ref: it.v.k, q: plainBlank(it.v), a: it.v.ans, u: App.vByKey.get(k).ans });
-      else if (s.from === "mistakes") App.clearMistake("p2", it.v.k);
+      it.pick = j;
+      if (j !== it.r) App.addMistake({ p: "p2", ref: it.ref, q: blankText(it), a: it.opts[it.r], u: it.opts[j] });
+      else if (s.from === "mistakes") App.clearMistake("p2", it.ref);
     },
     next(s) {
       s.i++;
-      if (s.i >= s.items.length && !s.done) { s.done = true; App.drillDone("p2", s.items.length, s.items.filter((x) => x.pick === x.v.k).length); }
+      if (s.i >= s.items.length && !s.done) { s.done = true; App.drillDone("p2", s.items.length, s.items.filter((x) => x.pick === x.r).length); }
     },
     key(s, e) {
       if (s.i >= s.items.length) return;
       const it = s.items[s.i];
       const n = "1234".indexOf(e.key) >= 0 ? "1234".indexOf(e.key) : "abcd".indexOf(e.key.toLowerCase());
-      if (n >= 0 && it.pick == null && e.key.length === 1) { this.pick(s, it.opts[n].k); return true; }
+      if (n >= 0 && n < it.opts.length && it.pick == null && e.key.length === 1) { this.pick(s, n); return true; }
       if (e.key === "Enter" && it.pick != null) { this.next(s); return true; }
     }
   };
@@ -130,9 +409,10 @@
       const units = scopeOf("p4");
       let pool = testable(units).filter((v) => v.single && v.ans.length > 2);
       if (q.from === "mistakes") { const keys = new Set(App.S.mistakes.filter((m) => m.p === "p4").map((m) => m.ref)); pool = App.vocab.filter((v) => keys.has(v.k) && v.ctx); }
-      return { items: sample(pool, 10).map((v) => ({ v, val: "", ok: null })), i: 0, done: false, from: q.from, showLen: App.pref("p4len") === true };
+      return { items: pickW(pool, 10, (v) => v.k, "p4").map((v) => ({ v, val: "", ok: null })), i: 0, done: false, from: q.from, showLen: App.pref("p4len") === true };
     },
     render(s) {
+      if (!s.items.length) return `<div class="empty card">错题都练完了</div>`;
       if (s.i >= s.items.length) return summaryHTML("p4", s.items.length, s.items.filter((x) => x.ok).length, s.items.filter((x) => !x.ok));
       const it = s.items[s.i], v = it.v;
       const t = v.ctx.text, i = v.ctx.i, n = v.ctx.len;
@@ -154,10 +434,11 @@
       const it = s.items[s.i], v = it.v;
       if (it.ok != null) return;
       const inp = document.getElementById("p4in");
-      const raw = (inp ? inp.value : "").trim().toLowerCase();
-      const ans = v.ans.toLowerCase();
+      const raw = normAns(inp ? inp.value : "");
+      const ans = normAns(v.ans);
       it.val = raw;
-      it.ok = !give && (raw === ans || v.ans[0].toLowerCase() + raw === ans);
+      // 只写后半截（首字母已给）或写整个词都算对
+      it.ok = !give && !!raw && (raw === ans || normAns(v.ans[0] + raw) === ans);
       if (!it.ok) App.addMistake({ p: "p4", ref: v.k, q: plainBlank(v) + `（${v.ans[0]}…，${v.zh1}）`, a: v.ans, u: give ? "（不会）" : v.ans[0] + raw });
       else if (s.from === "mistakes") App.clearMistake("p4", v.k);
     },
@@ -230,10 +511,17 @@
       for (const a of arts) {
         const starts = shuffle(a.paras.map((_, i) => i));
         for (const st0 of starts) {
-          let cands = [], j = st0;
-          while (j < a.paras.length && cands.length < 10) {
-            a.paras[j].toks.forEach((t) => { if (t.t === "b") { const v = App.vByKey.get(t.x.toLowerCase()); if (ok(v) && !cands.some((c) => c.k === v.k)) cands.push(v); } });
+          let cands = [], j = st0, text = "";
+          while (j < a.paras.length) {
             j++;
+            text = a.paras.slice(st0, j).map((p) => p.plain).join(" ");
+            cands = [];
+            a.paras.slice(st0, j).forEach((p) => p.toks.forEach((t) => {
+              if (t.t !== "b") return;
+              const v = App.vByKey.get(t.x.toLowerCase());
+              if (ok(v) && !cands.some((c) => c.k === v.k) && occ(text, v.ans) === 1) cands.push(v);
+            }));
+            if (cands.length >= 10) break;
           }
           if (cands.length < 10) continue;
           const paras = a.paras.slice(st0, j);
@@ -242,15 +530,16 @@
           let blanks = cands;
           if (cands.length > 10) blanks = Array.from({ length: 10 }, (_, i) => cands[Math.round((i * (cands.length - 1)) / 9)]);
           const used = new Set(cands.map((c) => c.ans));
-          const pool = App.vocab.filter((v) => ok(v) && v.unit === a.unit && !used.has(v.ans) && v.a !== a.id);
-          const pool2 = App.vocab.filter((v) => ok(v) && units.includes(v.unit) && !used.has(v.ans));
+          const fine = (v) => ok(v) && !v.custom && !used.has(v.ans) && !occ(text, v.ans) && !blanks.some((b) => near(v, b));
+          const pool = App.vocab.filter((v) => fine(v) && v.unit === a.unit && v.a !== a.id);
+          const pool2 = App.vocab.filter((v) => fine(v) && units.includes(v.unit));
           const dis = [];
           shuffle(blanks).forEach((b) => {
             if (dis.length >= 5) return;
-            const same = shuffle(pool.filter((x) => formClass(x) === formClass(b) && !dis.includes(x)));
+            const same = shuffle(pool.filter((x) => formClass(x) === formClass(b) && !dis.includes(x) && !dis.some((d) => near(d, x))));
             if (same[0]) dis.push(same[0]);
           });
-          for (const x of shuffle(pool.concat(pool2))) { if (dis.length >= 5) break; if (!dis.includes(x) && !used.has(x.ans)) dis.push(x); }
+          for (const x of shuffle(pool.concat(pool2))) { if (dis.length >= 5) break; if (!dis.includes(x) && !dis.some((d) => d.ans === x.ans)) dis.push(x); }
           const bank = blanks.concat(dis.slice(0, 5)).sort((x, y) => x.ans.localeCompare(y.ans));
           return { a, paras, blanks, bank, fills: Array(10).fill(null), active: 0, done: false };
         }
@@ -347,7 +636,7 @@
       }
       const paras = [];
       App.arts.filter((a) => units.includes(a.unit)).forEach((a) => a.paras.forEach((p) => {
-        const vs = p.vocab.filter((v) => !v.x && v.single);
+        const vs = p.vocab.filter((v, i, arr) => !v.x && v.single && arr.indexOf(v) === i && occ(p.plain, v.ans) === 1);
         if (vs.length >= 3 && p.plain.length <= 900) paras.push({ a, p, vs });
       }));
       const pick = sample(paras, 1)[0];
@@ -392,13 +681,13 @@
             seen.add(i);
             const v = s.blanks[i];
             let cls = "";
-            if (s.done) cls = s.vals[i].trim().toLowerCase() === v.ans.toLowerCase() ? "ok" : "no";
+            if (s.done) cls = normAns(s.vals[i]) === normAns(v.ans) ? "ok" : "no";
             return `<span class="inl ${cls}"><span class="pre">${i + 1}</span><input data-i="${i}" size="${Math.max(5, v.ans.length)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(s.vals[i])}" ${s.done ? "readonly" : ""} aria-label="第 ${i + 1} 空"></span>${s.done && cls === "no" ? `<span class="ans-fix">${esc(v.ans)}</span>` : ""}`;
           }
         }
         return esc(t.x);
       }).join("");
-      const c = s.done ? s.blanks.filter((v, i) => s.vals[i].trim().toLowerCase() === v.ans.toLowerCase()).length : 0;
+      const c = s.done ? s.blanks.filter((v, i) => normAns(s.vals[i]) === normAns(v.ans)).length : 0;
       return `<div class="qcard card">${top}
         <div class="q-sent" style="font-size:19px;line-height:2.1">${body}</div>
         <div class="q-foot">${s.done ? `<span class="verdict ${c === s.blanks.length ? "ok" : "no"}">写对 ${c} / ${s.blanks.length}</span><span class="spacer"></span><button class="btn primary" data-act="new">换一段</button>`
@@ -437,7 +726,7 @@
       } else {
         let c = 0;
         s.blanks.forEach((v, i) => {
-          if (s.vals[i].trim().toLowerCase() === v.ans.toLowerCase()) c++;
+          if (normAns(s.vals[i]) === normAns(v.ans)) c++;
           else App.addMistake({ p: "p1", ref: v.k, q: plainBlank(v), a: v.ans, u: s.vals[i] || "（未填）" });
         });
         App.drillDone("p1", s.blanks.length, c);
@@ -491,6 +780,7 @@
 
   /* ================= 路由 ================= */
   const MODS = { p1: P1, p2: P2, p3: P3, p4: P4, p5: P5, p6: P6 };
+  App.drillGen = (pid, q) => MODS[pid].gen(q || {}); // 自动测试用：生成一组题
 
   function hubHTML() {
     return `
@@ -542,7 +832,7 @@
         if (a === "new") { App.tts.stop(); st[pid] = M.gen({}); return re(); }
         if (pid === "p2") {
           const pk = t.closest("[data-pick]");
-          if (pk) { M.pick(s(), pk.dataset.pick); return re(); }
+          if (pk) { M.pick(s(), +pk.dataset.pick); return re(); }
           if (a === "next") { M.next(s()); return re(); }
         }
         if (pid === "p4") {

@@ -74,7 +74,7 @@
   }
 
   function listHTML() {
-    const units = [5, 6, 7, 8];
+    const units = App.units;
     return `
       <div class="page-head"><h1 class="h-l">文章精读</h1></div>
       ${units.map((u) => `
