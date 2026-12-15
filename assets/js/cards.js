@@ -8,7 +8,7 @@
   const defaults = { unit: "all", art: "", type: "mix", order: "smart", size: 20, face: "en" };
   const opts = () => {
     const o = Object.assign({}, defaults, App.pref("cards") || {});
-    if (o.unit !== "all" && o.unit !== "custom" && !App.units.includes(+o.unit)) { o.unit = "all"; o.art = ""; } // 删掉的单元
+    if (!["all", "custom", "review"].includes(o.unit) && !App.units.includes(+o.unit)) { o.unit = "all"; o.art = ""; } // 删掉的单元
     if (o.art && !App.artById[o.art]) o.art = "";
     return o;
   };
@@ -19,9 +19,10 @@
   // 当前范围里的卡片（隐藏的词不算）
   function scopeIds(o) {
     let items = [];
-    if (o.type !== "s") items = items.concat(App.vocab.filter((v) => !App.words.isHidden(v.id)).map((v) => ({ id: v.id, a: v.a, unit: v.unit, custom: v.custom })));
+    if (o.type !== "s") items = items.concat(App.vocab.filter((v) => !App.words.isHidden(v.id)).map((v) => ({ id: v.id, a: v.a, unit: v.unit, custom: v.custom, rv: v.rv })));
     if (o.type !== "w") items = items.concat(App.sents.map((s) => ({ id: s.id, a: s.a, unit: s.unit })));
     if (o.unit === "custom") items = items.filter((x) => x.custom);
+    else if (o.unit === "review") items = items.filter((x) => x.rv); // 老师复习资料里考到的词
     else if (o.unit !== "all") items = items.filter((x) => x.unit === +o.unit);
     if (o.art) items = items.filter((x) => x.a === o.art);
     if (o.order === "star") { const st = App.stars(); items = items.filter((x) => st.has(x.id)); }
@@ -167,8 +168,8 @@
     const chip = (key, val, label) => `<button class="chip ${String(o[key]) === String(val) ? "on" : ""}" data-opt="${key}" data-val="${val}">${label}</button>`;
     App.openSheet(`
       <div class="sh-title" id="sheet-title">范围</div>
-      <div class="opt-group"><div class="chips">${chip("unit", "all", "全部")}${App.units.map((u) => chip("unit", u, "Unit " + u)).join("")}${App.S.custom.length ? chip("unit", "custom", "我加的词") : ""}</div>
-        ${o.unit !== "custom" ? `<select class="select" data-opt-sel="art" style="margin-top:10px" aria-label="只看某一篇">
+      <div class="opt-group"><div class="chips">${chip("unit", "all", "全部")}${App.units.map((u) => chip("unit", u, "Unit " + u)).join("")}${chip("unit", "review", "复习卷的词")}${App.S.custom.length ? chip("unit", "custom", "我加的词") : ""}</div>
+        ${o.unit !== "custom" && o.unit !== "review" ? `<select class="select" data-opt-sel="art" style="margin-top:10px" aria-label="只看某一篇">
           <option value="">全部文章</option>
           ${arts.map((a) => `<option value="${a.id}" ${o.art === a.id ? "selected" : ""}>Unit ${a.unit} / ${esc(a.title)}</option>`).join("")}
         </select>` : ""}</div>

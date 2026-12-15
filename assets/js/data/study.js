@@ -215,6 +215,12 @@ window.STUDY = {
     {a: "u7b", m: "cut corners", h: "cut corners", z: "偷工减料，走捷径"},
     {a: "u7b", m: "phase out", h: "phase out", z: "逐步淘汰"},
     {a: "u7b", m: "in my book", h: "in one's book", z: "在某人看来"},
+
+    // 老师词汇复习卷里考到、课文里也出现的短语
+    {a: "u5b", m: "through word of mouth", h: "through word of mouth", z: "通过口口相传"},
+    {a: "u5b", m: "sped up", h: "speed up", z: "加快"},
+    {a: "u6a", m: "to this day", h: "to this day", z: "直到今天"},
+    {a: "u6b", m: "in season", h: "in season", z: "当季的，应时的"},
   ],
 
   /* 阅读理解：a 文章, q 题干, o 选项, r 正确选项下标, why 解析 */

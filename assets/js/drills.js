@@ -103,6 +103,15 @@
     </div>`;
   }
 
+  /* ================= 老师的复习卷 =================
+   * Part II 词汇复习 30 题、Part IV 拼写 20 题、Part V 选词填空 3 篇（数据在 data/review.js）。
+   * 每个题型页顶部可以在“随机出题”和“复习卷”之间切换。 */
+  const RV = window.REVIEW || { vocab: [], spell: [], cloze: [] };
+  const rvOn = (pid) => App.pref("rv_" + pid) === true;
+  const findVocab = (w) => { w = String(w).toLowerCase(); return App.vByKey.get(w) || App.vocab.find((v) => v.head.toLowerCase() === w || v.l.toLowerCase() === w); };
+  const findPhrase = (w) => { w = String(w).toLowerCase().replace(/\b(my|your|one's)\b/, "one's"); return App.phrases.find((p) => p.h.toLowerCase() === w || p.m.toLowerCase() === String(w).toLowerCase()); };
+  const fixHTML = (t) => (t ? `<div class="explain fix">${icon.info}<span>${esc(t)}</span></div>` : "");
+
   /* ================= Part II 词汇与结构 ================= */
   // 结构题：固定搭配里的介词 / 副词、固定句型。干扰项逐个核对过：放回原句都不成立
   // （比如 make it to 也对，所以 make it into 不拿 to 当干扰项；in contrast 也对，by contrast 不拿 in）
@@ -338,12 +347,19 @@
     const cur = (DIST[v.k] || []).map(byAns).filter((x) => x && x.k !== v.k);
     const all = shuffle([v].concat(cur.length === 3 ? cur : distractors(v, 3, units)));
     return { kind: "v", ref: v.k, unit: v.unit, text: v.ctx.text, i: v.ctx.i, len: v.ctx.len, opts: all.map(lab), zh: all.map((x) => x.zh1),
-      r: all.indexOf(v), head: v.head, p: v.p, z: v.z, c: v.c, src: App.srcLabel(v.a, v.pn), pick: null };
+      r: all.indexOf(v), head: v.head, p: v.p, z: v.z, c: v.c, src: v.exNote || App.srcLabel(v.a, v.pn), pick: null };
   }
   const blankText = (it) => it.text.slice(0, it.i) + "______" + it.text.slice(it.i + it.len);
 
+  function reviewItem2(x, n) {
+    const i = x.q.indexOf("______");
+    const ans = x.o[x.a], v = findVocab(ans), ph = v ? null : findPhrase(ans);
+    return { kind: "r", ref: "rv2:" + n, tag: `复习卷 第 ${n + 1} 题`, text: x.q, i, len: 6, opts: x.o.slice(), zh: null, r: x.a,
+      head: ans, z: x.z, fix: x.fix, src: "老师的词汇复习卷", link: v ? { v: v.k } : ph ? { ph: ph.id } : null, pick: null };
+  }
   const P2 = {
     gen(q) {
+      if (rvOn("p2")) return { items: RV.vocab.map(reviewItem2), i: 0, done: false, rv: true };
       const units = scopeOf("p2");
       let vpool = testable(units).filter((v) => !NO_P2.has(v.k)), spool = STRUCT.map(structItem).filter((x) => x && units.includes(x.unit));
       if (q.from === "mistakes") {
@@ -366,7 +382,7 @@
       const t = it.text;
       const sent = esc(t.slice(0, it.i)) + `<span class="blank-line">${answered ? esc(it.opts[it.r]) : "&nbsp;"}</span>` + esc(t.slice(it.i + it.len));
       return `<div class="qcard card">
-        <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>${it.kind === "s" ? "结构" : "词汇"} · Unit ${it.unit}</span></div>
+        <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>${it.tag || (it.kind === "s" ? "结构" : "词汇") + " · Unit " + it.unit}</span></div>
         <div class="q-sent">${sent}</div>
         <div class="opts ${answered ? "done" : ""}">
           ${it.opts.map((o, j) => {
@@ -377,10 +393,11 @@
         ${answered ? `<div class="q-foot">
           <span class="verdict ${it.pick === it.r ? "ok" : "no"}">${it.pick === it.r ? icon.ok + "答对了" : icon.no + "答错了"}</span>
           <span class="spacer"></span>
-          <button class="btn sm" ${it.kind === "s" ? `data-ph="${esc(it.ref)}"` : `data-v="${esc(it.ref)}"`}>考点</button>
+          ${it.kind === "r" ? (it.link ? `<button class="btn sm" ${it.link.v ? `data-v="${esc(it.link.v)}"` : `data-ph="${esc(it.link.ph)}"`}>考点</button>` : "")
+            : `<button class="btn sm" ${it.kind === "s" ? `data-ph="${esc(it.ref)}"` : `data-v="${esc(it.ref)}"`}>考点</button>`}
           <button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一题" : "看结果"}</button>
         </div>
-        <div class="explain"><b>${esc(it.head)}</b> ${it.p ? esc(it.p) + " " : ""}${esc(it.z)}${it.c ? `　搭配：${esc(it.c)}` : ""}<br><span class="faint">出自 ${esc(it.src)}</span></div>` : ""}
+        <div class="explain"><b>${esc(it.head)}</b> ${it.p ? esc(it.p) + " " : ""}${esc(it.z)}${it.c ? `　搭配：${esc(it.c)}` : ""}<br><span class="faint">出自 ${esc(it.src)}</span></div>${fixHTML(it.fix)}` : ""}
       </div>`;
     },
     pick(s, j) {
@@ -404,8 +421,14 @@
   };
 
   /* ================= Part IV 句子填空 ================= */
+  function reviewItem4(x, n) {
+    const i = x.s.indexOf("___"), v = findVocab(x.w);
+    return { k: "rv4:" + n, vk: v ? v.k : null, ans: x.w, alts: x.alt || [], z: x.zh, zh1: x.zh, p: "", f: v ? v.f : "", fix: x.fix,
+      tag: `复习卷 第 ${n + 1} 题`, ctx: { text: x.s.replace("___", x.w), i, len: x.w.length } };
+  }
   const P4 = {
     gen(q) {
+      if (rvOn("p4")) return { items: RV.spell.map((x, n) => ({ v: reviewItem4(x, n), val: "", ok: null })), i: 0, done: false, rv: true, showLen: App.pref("p4len") === true };
       const units = scopeOf("p4");
       let pool = testable(units).filter((v) => v.single && v.ans.length > 2);
       if (q.from === "mistakes") { const keys = new Set(App.S.mistakes.filter((m) => m.p === "p4").map((m) => m.ref)); pool = App.vocab.filter((v) => keys.has(v.k) && v.ctx); }
@@ -420,14 +443,15 @@
       const startCap = i === 0;
       const state = it.ok == null ? "" : it.ok ? "ok" : "no";
       return `<div class="qcard card">
-        <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>Unit ${v.unit}</span></div>
+        <div class="q-meta"><span class="num">${s.i + 1} / ${s.items.length}</span><div class="progress"><i style="width:${(s.i / s.items.length) * 100}%"></i></div><span>${v.tag || "Unit " + v.unit}</span></div>
         <div class="q-sent">${esc(t.slice(0, i))}<span class="inl ${state}"><span class="pre">${esc(startCap ? pre.toUpperCase() : pre)}</span><input id="p4in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" size="${Math.max(4, v.ans.length)}" value="${esc(it.val)}" ${it.ok != null ? "readonly" : ""} aria-label="填写单词"></span>${it.ok === false ? `<span class="ans-fix">${esc(v.ans)}</span>` : ""}${esc(t.slice(i + n))}</div>
         <div class="hintline"><span class="tag blue">中文</span><b>${esc(v.z)}</b><span class="faint">${esc(v.p)}</span>${s.showLen ? `<span class="tag">${v.ans.length} 个字母</span>` : ""}</div>
         <div class="q-foot">
           ${it.ok == null ? `<button class="btn sm ghost" data-act="len">${s.showLen ? "隐藏字母数" : "字母数"}</button><span class="spacer"></span><button class="btn sm" data-act="skip">看答案</button><button class="btn primary" data-act="check">提交</button>`
-            : `<span class="verdict ${it.ok ? "ok" : "no"}">${it.ok ? icon.ok + "拼写正确" : icon.no + "正确答案：" + esc(v.ans)}</span><span class="spacer"></span><button class="btn sm" data-v="${esc(v.k)}">看考点</button><button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一题" : "看结果"}</button>`}
+            : `<span class="verdict ${it.ok ? "ok" : "no"}">${it.ok ? icon.ok + "拼写正确" : icon.no + "正确答案：" + esc(v.ans)}</span><span class="spacer"></span>${v.tag ? (v.vk ? `<button class="btn sm" data-v="${esc(v.vk)}">看考点</button>` : "") : `<button class="btn sm" data-v="${esc(v.k)}">看考点</button>`}<button class="btn primary" data-act="next">${s.i + 1 < s.items.length ? "下一题" : "看结果"}</button>`}
         </div>
         ${it.ok != null && v.f ? `<div class="explain">词族：${esc(v.f)}</div>` : ""}
+        ${it.ok != null ? fixHTML(v.fix) : ""}
       </div>`;
     },
     check(s, give) {
@@ -438,8 +462,10 @@
       const ans = normAns(v.ans);
       it.val = raw;
       // 只写后半截（首字母已给）或写整个词都算对
-      it.ok = !give && !!raw && (raw === ans || normAns(v.ans[0] + raw) === ans);
-      if (!it.ok) App.addMistake({ p: "p4", ref: v.k, q: plainBlank(v) + `（${v.ans[0]}…，${v.zh1}）`, a: v.ans, u: give ? "（不会）" : v.ans[0] + raw });
+      const okAs = (w) => { const a = normAns(w); return raw === a || normAns(v.ans[0] + raw) === a; };
+      it.ok = !give && !!raw && [v.ans].concat(v.alts || []).some(okAs);
+      const ref = v.tag ? v.vk || v.k : v.k;
+      if (!it.ok) App.addMistake({ p: "p4", ref, q: plainBlank(v) + `（${v.ans[0]}…，${v.zh1}）`, a: v.ans, u: give ? "（不会）" : v.ans[0] + raw });
       else if (s.from === "mistakes") App.clearMistake("p4", v.k);
     },
     next(s) { s.i++; if (s.i >= s.items.length && !s.done) { s.done = true; App.drillDone("p4", s.items.length, s.items.filter((x) => x.ok).length); } },
@@ -503,8 +529,53 @@
   };
 
   /* ================= Part V 选词填空 ================= */
+  // 复习卷的选词填空：把 [1]…[10] 拆成文字和空
+  function reviewCloze(ci) {
+    const c = RV.cloze[ci];
+    const paras = c.text.split("\n").map((p) => p.split(/\[(\d+)\]/).map((x, j) => (j % 2 ? { b: +x - 1 } : x)));
+    return { rev: true, ci, c, paras, bank: c.bank.map((w) => ({ ans: w })), blanks: c.key.map((w, i) => ({ ans: w, k: `rv5:${ci}:${i + 1}` })),
+      fills: Array(10).fill(null), active: 0, done: false };
+  }
+  function renderCloze(s) {
+    const c = s.c;
+    const blank = (i) => {
+      const f = s.fills[i];
+      const word = f != null ? s.bank[f].ans : "";
+      let cls = f != null ? "filled" : "", extra = "";
+      if (s.done) { const right = f != null && s.bank[f].ans === s.blanks[i].ans; cls = right ? "right" : "wrong"; if (!right) extra = ` <span class="fix">${esc(s.blanks[i].ans)}</span>`; }
+      if (!s.done && s.active === i) cls += " active";
+      return `<button class="blank ${cls}" data-blank="${i}">${i + 1}${word ? ". " + esc(word) : ""}${extra}</button>`;
+    };
+    const body = s.paras.map((p) => `<p>${p.map((x) => (typeof x === "string" ? esc(x) : blank(x.b))).join("")}</p>`).join("");
+    const usedSet = new Set(s.fills.filter((x) => x != null));
+    const correct = s.done ? s.fills.filter((f, i) => f != null && s.bank[f].ans === s.blanks[i].ans).length : 0;
+    const fixes = s.done && c.fix ? Object.entries(c.fix).map(([n, t]) => fixHTML(`第 ${n} 空：${t}`)).join("") : "";
+    return `
+      <div class="chips" style="margin-bottom:14px">${RV.cloze.map((x, j) => `<button class="chip ${j === s.ci ? "on" : ""}" data-rvp="${j}">${esc(x.title)}</button>`).join("")}</div>
+      <div class="qcard card">
+        <div class="q-meta"><span>复习卷 · ${esc(c.title)} · ${esc(App.srcLabel(c.a))}</span></div>
+        ${c.note ? `<p class="faint small" style="margin:0 0 12px">${esc(c.note)}</p>` : ""}
+        <div class="cloze-text">${body}</div>
+        ${fixes}
+        ${s.done ? `<div class="q-foot"><span class="verdict ${correct === 10 ? "ok" : "no"}">${correct} / 10</span><span class="spacer"></span><button class="btn" data-rvp="${s.ci}">重做</button><button class="btn primary" data-rvp="${(s.ci + 1) % RV.cloze.length}">下一篇</button></div>` :
+        `<div class="q-foot"><span class="spacer"></span><button class="btn sm ghost" data-act="clear">清空</button><button class="btn primary" data-act="submit">提交</button></div>`}
+      </div>
+      <div class="bank glass ${s.done ? "done" : ""}">
+        ${s.bank.map((b, i) => `<button data-bank="${i}" class="${usedSet.has(i) ? "used" : ""}" ${s.done ? "disabled" : ""}><b>${"ABCDEFGHIJKLMNO"[i]}</b><span>${esc(b.ans)}</span></button>`).join("")}
+      </div>`;
+  }
+  // 错题本里显示的那一空：前后各取一小段原文
+  function clozeSnippet(s, i) {
+    const flat = s.paras.flat();
+    const at = flat.findIndex((x) => typeof x !== "string" && x.b === i);
+    const before = flat.slice(0, at).map((x) => (typeof x === "string" ? x : "___")).join("").slice(-60);
+    const after = flat.slice(at + 1).map((x) => (typeof x === "string" ? x : "___")).join("").slice(0, 40);
+    return `${s.c.title} 第 ${i + 1} 空：…${before}______${after}…`;
+  }
+
   const P5 = {
-    gen() {
+    gen(q) {
+      if (rvOn("p5")) return reviewCloze(Math.min(RV.cloze.length - 1, App.num(q && q.rvn != null ? q.rvn : App.pref("rv5n"), 0, 0)));
       const units = scopeOf("p5");
       const ok = (v) => v && !v.x && v.single;
       const arts = shuffle(App.arts.filter((a) => units.includes(a.unit)));
@@ -547,6 +618,7 @@
       return null;
     },
     render(s) {
+      if (s && s.rev) return renderCloze(s);
       if (!s) return `<div class="empty card">这个范围里的课文凑不出 10 个空，换个单元试试。</div>`;
       let bi = 0;
       const blankIdx = new Map(s.blanks.map((b, i) => [b.k, i]));
@@ -604,7 +676,7 @@
       s.blanks.forEach((b, i) => {
         const f = s.fills[i];
         if (f != null && s.bank[f].ans === b.ans) c++;
-        else App.addMistake({ p: "p5", ref: b.k, q: plainBlank(b), a: b.ans, u: f != null ? s.bank[f].ans : "（未填）" });
+        else App.addMistake({ p: "p5", ref: b.k, q: s.rev ? clozeSnippet(s, i) : plainBlank(b), a: b.ans, u: f != null ? s.bank[f].ans : "（未填）" });
       });
       App.drillDone("p5", 10, c);
     }
@@ -790,7 +862,7 @@
           const d = App.S.drills[p.id];
           return `<a class="drill-card card spec" href="#/drill/${p.id}">
             <div class="dc-top"><span class="dc-num">${p.part.replace(/^Part\s+/, "")}</span><span class="dc-w">${p.w}%</span></div>
-            <div><h2><span>${p.name}</span></h2>${d ? `<span class="dc-done">${App.num(d.n)} 组，${App.num(d.q) ? Math.round((App.num(d.c) / App.num(d.q)) * 100) : 0}%</span>` : ""}</div>
+            <div><h2><span>${p.name}</span></h2>${["p2", "p4", "p5"].includes(p.id) ? `<span class="dc-rv">含复习卷</span>` : ""}${d ? `<span class="dc-done">${App.num(d.n)} 组，${App.num(d.q) ? Math.round((App.num(d.c) / App.num(d.q)) * 100) : 0}%</span>` : ""}</div>
           </a>`;
         }).join("")}
       </div>`;
@@ -802,18 +874,23 @@
       const pid = params[0];
       const M = MODS[pid];
       if (!M) return hubHTML();
+      // #/drill/p5?rv=2：直接打开复习卷第 2 篇
+      if (query.rv && ["p2", "p4", "p5"].includes(pid)) { App.pref("rv_" + pid, true); if (pid === "p5") App.pref("rv5n", Math.max(0, App.num(query.rv, 1) - 1)); delete st[pid]; }
+      if (query.from) App.pref("rv_" + pid, false);
       if (query.from || query.a) { delete st[pid]; }
       if (!(pid in st)) st[pid] = M.gen(query);
-      if (query.from || query.a) history.replaceState(null, "", "#/drill/" + pid);
+      if (query.from || query.a || query.rv) history.replaceState(null, "", "#/drill/" + pid);
       const s = st[pid];
       let extra = "";
       if (pid === "p1") extra = `<div class="seg"><button class="${s.mode === "para" ? "on" : ""}" data-mode="para">段落填空</button><button class="${s.mode === "sent" ? "on" : ""}" data-mode="sent">整句听写</button></div>`;
-      if (pid === "p2" || pid === "p4") {
-        const n = App.S.mistakes.filter((m) => m.p === pid).length;
-        if (n) extra = `<a class="btn sm ${s.from === "mistakes" ? "blue" : "ghost"}" href="#/drill/${pid}?from=mistakes">只练错题（${n}）</a>`;
+      if ((pid === "p2" || pid === "p4") && !rvOn(pid)) {
+        const n = App.S.mistakes.filter((m) => m.p === pid && !/^rv/.test(m.ref)).length;
+        if (n) extra = `<a class="btn sm ${s && s.from === "mistakes" ? "blue" : "ghost"}" href="#/drill/${pid}?from=mistakes">只练错题（${n}）</a>`;
       }
-      const scoped = ["p1", "p2", "p3", "p4", "p5"].includes(pid) && s.from !== "mistakes";
-      return `<div class="drill-page">${headHTML(pid, extra)}${scoped ? scopeHTML(pid) : ""}${M.render(s)}</div>`;
+      // 随机出题 / 老师的复习卷
+      const rvSeg = ["p2", "p4", "p5"].includes(pid) ? `<div class="seg rv-seg"><button class="${rvOn(pid) ? "" : "on"}" data-rv="0">随机出题</button><button class="${rvOn(pid) ? "on" : ""}" data-rv="1">复习卷</button></div>` : "";
+      const scoped = ["p1", "p2", "p3", "p4", "p5"].includes(pid) && !(s && s.from === "mistakes") && !rvOn(pid);
+      return `<div class="drill-page">${headHTML(pid, extra)}${rvSeg}${scoped ? scopeHTML(pid) : ""}${M.render(s)}</div>`;
     },
     mount(root, params) {
       const pid = params[0];
@@ -825,6 +902,10 @@
         const t = e.target;
         const sc = t.closest("[data-scope]");
         if (sc) return toggleScope(pid, +sc.dataset.scope);
+        const rvb = t.closest("[data-rv]");
+        if (rvb) { App.tts.stop(); App.pref("rv_" + pid, rvb.dataset.rv === "1"); delete st[pid]; return re(); }
+        const rvp = t.closest("[data-rvp]");
+        if (rvp && pid === "p5") { App.pref("rv5n", +rvp.dataset.rvp); st.p5 = M.gen({ rvn: +rvp.dataset.rvp }); return re(); }
         const md = t.closest("[data-mode]");
         if (md) { App.tts.stop(); App.pref("p1mode", md.dataset.mode); delete st.p1; return re(); }
         const act = t.closest("[data-act]");

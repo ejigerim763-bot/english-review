@@ -10,7 +10,7 @@
   const hard = App.isLeech;
   const fmtDay = (k) => { const [y, m, d] = k.split("-").map(Number); return `${m}月${d}日`; };
   const keyOf = (t) => App.todayKey(new Date(t));
-  const unitPref = () => { const u = App.pref("wu") || "all"; return u === "all" || u === "custom" || App.units.includes(+u) ? u : "all"; };
+  const unitPref = () => { const u = App.pref("wu") || "all"; return ["all", "custom", "rv"].includes(u) || App.units.includes(+u) ? u : "all"; };
 
   function heat() {
     const L = App.S.wlog;
@@ -46,6 +46,7 @@
       list = ids.map((id) => App.cardById(id)).filter(Boolean);
     } else {
       if (u === "custom") list = list.filter((v) => v.custom);
+      else if (u === "rv") list = list.filter((v) => v.rv);
       else if (u !== "all") list = list.filter((v) => v.unit === +u);
       if (f === "known") list = list.filter((v) => stateOf(v.id) === "known");
       if (f === "todo") list = list.filter((v) => stateOf(v.id) !== "known");
@@ -81,7 +82,7 @@
         <label class="search"><span>${icon.search}</span><input class="input" id="wq" type="search" placeholder="搜索单词或释义" value="${esc(q)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <div class="seg">${[["all", "全部"], ["known", "已学会"], ["todo", "没学会"], ["hard", "易错"], ["star", "收藏"]].map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-wf="${k}">${l}</button>`).join("")}</div>
       </div>
-      <div class="chips scroll" style="margin-bottom:12px">${chip("wu", "all", "全部单元")}${App.units.map((x) => chip("wu", String(x), "Unit " + x)).join("")}${App.S.custom.length ? chip("wu", "custom", "我加的") : ""}</div>`}
+      <div class="chips scroll" style="margin-bottom:12px">${chip("wu", "all", "全部单元")}${App.units.map((x) => chip("wu", String(x), "Unit " + x)).join("")}${chip("wu", "rv", "复习卷")}${App.S.custom.length ? chip("wu", "custom", "我加的") : ""}</div>`}
       <div class="wlist card" id="wlist">${listHTML()}</div>`;
   }
 

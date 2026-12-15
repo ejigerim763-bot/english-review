@@ -118,6 +118,7 @@
           <a class="icon-btn" href="#/read" aria-label="返回文章列表">${icon.back}</a>
           <div class="reader-title grow">${esc(a.title)}</div>
         </div>
+        ${window.REVIEW && window.REVIEW.cloze.some((c) => c.a === a.id && c.note) ? `<a class="rv-note" href="#/drill/p5?rv=${window.REVIEW.cloze.findIndex((c) => c.a === a.id && c.note) + 1}">${icon.info}<span>讲义里这篇只有摘要。老师的选词填空第 ${window.REVIEW.cloze.findIndex((c) => c.a === a.id && c.note) + 1} 篇是原文片段，去练</span>${icon.right}</a>` : ""}
         <div class="segbar" role="group" aria-label="段落">
           ${a.paras.map((x) => `<button class="${x.n === p.n ? "cur" : read.includes(x.n) ? "read" : ""}" data-go="${x.n}" aria-label="第 ${x.n} 段${read.includes(x.n) ? "，读过" : ""}"${x.n === p.n ? ' aria-current="step"' : ""}></button>`).join("")}
         </div>

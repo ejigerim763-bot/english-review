@@ -128,6 +128,7 @@
       if (m.p === "p6") return !!App.artById[String(m.ref).split("-")[0]];
       if (/^s:/.test(m.ref)) return has(m.ref);
       if (/^p:/.test(m.ref)) return !!App.phById[m.ref]; // 结构题
+      if (/^rv\d/.test(m.ref)) return true; // 老师复习卷里的题
       return vmap.has(m.ref);
     });
     if (JSON.stringify([Object.keys(s.cards).length, s.stars.length, s.hidden.length, s.mistakes.length]) !== before) App.save();
@@ -271,7 +272,9 @@
     else {
       // 按课文顺序，但不出题的缩写、专有名词（TTFN、LOL 等）放最后；每 4 个词穿插 1 个重点句
       const card = (id) => App.cardById(id);
-      const words = fresh.filter((id) => id[0] === "w" && !card(id).x), extra = fresh.filter((id) => id[0] === "w" && card(id).x);
+      // 老师复习资料里考到的词先出，其余按课文顺序
+      const ws = fresh.filter((id) => id[0] === "w" && !card(id).x);
+      const words = ws.filter((id) => card(id).rv).concat(ws.filter((id) => !card(id).rv)), extra = fresh.filter((id) => id[0] === "w" && card(id).x);
       const sents = fresh.filter((id) => id[0] === "s");
       const mixed = [];
       words.forEach((id, i) => { mixed.push(id); if (i % 4 === 3 && sents.length) mixed.push(sents.shift()); });

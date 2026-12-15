@@ -76,7 +76,7 @@ window.VOCAB = [
   ["whole wheat", "n.", "全麦（面包）"],
   ["ham", "n.", "火腿"],
   ["grilled", "adj.", "烧烤的，炙烤的", {f: "grill v. 烧烤；n. 烤架"}],
-  ["toasted", "adj.", "烘烤过的（面包）", {f: "toast v. 烤（面包）；toaster n. 烤面包机", t: "toast 作名词指「吐司；祝酒」"}],
+  ["toasted", "adj.", "烘烤过的（面包）", {f: "toast v. 烤（面包）；toaster n. 烤面包机", t: "toast 作名词指「吐司；祝酒」；作动词也可以是「举杯祝酒」：raise glasses to toast the couple（复习卷第 22 题）"}],
   ["historians", "n.", "历史学家", {l: "historian", f: "history; historic 有历史意义的; historical 历史的"}],
   ["resourcefulness", "n.", "足智多谋，机敏", {f: "resourceful adj. 足智多谋的；resource n. 资源"}],
   ["immigration", "n.", "移民（入境）", {f: "immigrate v.; immigrant n.", t: "immigration 移入；emigration 移出"}],
@@ -166,6 +166,14 @@ window.VOCAB = [
   ["sea turtles", "n.", "海龟"],
   ["habitat", "n.", "栖息地", {c: "natural habitat"}],
   ["solitude", "n.", "独处（多为享受的）", {t: "loneliness 偏负面的孤独；solitude 偏中性或正面"}],
+
+  // 以下 6 个词来自 Let there be dark 原文（讲义只收了摘要）；a 指定所属课文，e 是老师复习资料里的例句
+  ["artificial", "adj.", "人造的，人工的", {a: "u7a", e: "Energy is being wasted by using artificial lighting when daylight is adequate.", f: "artificially adv.", c: "artificial light / lighting 人造光"}],
+  ["probable", "adj.", "很可能的，大概的", {a: "u7a", e: "Already the World Health Organization identified working the night shift as a probable cause of cancer.", f: "probably adv.；probability n.", t: "近义 likely"}],
+  ["obesity", "n.", "肥胖（症）", {a: "u7a", e: "Sleep disorders have been linked to diabetes, obesity, heart disease and depression.", f: "obese adj. 肥胖的"}],
+  ["illuminated", "v.", "照亮；阐明", {l: "illuminate", a: "u7a", e: "A small pass was illuminated by orange lamps concealed in the flower beds.", f: "illumination n. 照明"}],
+  ["intimate", "adj.", "亲密的；温馨的", {a: "u7a", e: "The guests at the country club always enjoy its intimate atmosphere.", f: "intimacy n. 亲密", c: "an intimate atmosphere / friend"}],
+  ["diminishing", "v.", "减少，减弱", {l: "diminish", a: "u7a", e: "Her enthusiasm for knitting was by now fast diminishing.", c: "diminish the risk 降低风险"}],
 
   // Unit 7 / For this big fish, there's no place like home
   ["salmon", "n.", "鲑鱼，三文鱼", {t: "单复数同形"}],

@@ -152,7 +152,7 @@
       const v = d.prefs[k];
       if (k === "cards" && isObj(v)) {
         o.prefs.cards = {
-          unit: ["all", "custom"].concat(App.units.map(String)).includes(String(v.unit)) ? String(v.unit) : "all",
+          unit: ["all", "custom", "review"].concat(App.units.map(String)).includes(String(v.unit)) ? String(v.unit) : "all",
           art: ART.test(v.art) ? v.art : "",
           type: ["mix", "w", "s"].includes(v.type) ? v.type : "mix",
           order: ["smart", "random", "weak", "star"].includes(v.order) ? v.order : "smart",
@@ -274,7 +274,7 @@
   const vmap = new Map();
   App.vocab = window.VOCAB.map((row) => {
     const [k, p, z, o = {}] = row;
-    const v = { id: "w:" + k, k, p, z, l: o.l || k, f: o.f, c: o.c, t: o.t, x: !!o.x };
+    const v = { id: "w:" + k, k, p, z, l: o.l || k, f: o.f, c: o.c, t: o.t, x: !!o.x, a0: o.a, e: o.e };
     vmap.set(k, v);
     return v;
   });
@@ -290,6 +290,18 @@
       v.ctx = { text: s.text, i: tk.s - s.s, len: tk.x.length };
     });
   }));
+  // 原文里没有加粗、但给了课文和例句的词（Let there be dark 原文里的词）：用例句当上下文
+  App.vocab.forEach((v) => {
+    if (v.a || !v.a0 || !v.e || !App.artById[v.a0]) return;
+    const m = new RegExp("\\b" + v.k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").exec(v.e);
+    if (!m) return;
+    v.a = v.a0; v.unit = App.artById[v.a0].unit; v.pn = 1; v.surf = m[0];
+    v.ctx = { text: v.e, i: m.index, len: m[0].length };
+    v.exNote = "老师复习资料里的例句";
+  });
+  // 老师复习资料里作为答案考到的词
+  const RV = new Set((window.REVIEW && window.REVIEW.words) || []);
+  App.vocab.forEach((v) => { v.rv = RV.has(v.k); });
   App.vocab.forEach((v) => {
     if (!v.surf) v.surf = v.k;
     v.single = !/\s/.test(v.k);
@@ -622,7 +634,7 @@
       <div class="sh-zh">${esc(v.z)}</div>
       ${rows.length ? `<div class="sh-sec"><dl class="kv">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl></div>` : ""}
       ${pts.length ? `<div class="sh-sec"><h4>考点</h4><div class="chips">${pts.map((x) => `<span class="tag">${x}</span>`).join("")}</div></div>` : ""}
-      ${v.ctx ? `<div class="sh-sec"><div class="ctx">${App.ctxHTML(v)}<span class="src">${esc(App.srcLabel(v.a, v.pn))}</span></div></div>` : ""}
+      ${v.ctx ? `<div class="sh-sec"><div class="ctx">${App.ctxHTML(v)}<span class="src">${esc(v.exNote || App.srcLabel(v.a, v.pn))}</span></div></div>` : ""}
       <div class="sh-actions">
         <button class="btn sm" data-star="${v.id}">${starred ? App.icon.starFill : App.icon.star}${starred ? "已收藏" : "收藏"}</button>
         <a class="btn sm ghost" href="https://dict.youdao.com/result?word=${encodeURIComponent(v.head)}&lang=en" target="_blank" rel="noopener">${App.icon.ext}有道</a>
