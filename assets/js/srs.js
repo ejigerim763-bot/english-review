@@ -14,6 +14,7 @@
  *   5. 认出来花了多久也算进去：翻面前想得很快记为“很熟”，想了很久记为“吃力”（FSRS 的 Easy / Hard），
  *      间隔随之拉长或缩短。
  *   6. 复习顺序按“考试那天还记得的概率”从低到高；答错的词当天 3 小时后再练一次。
+ *   7. 每一轮给新词留三到五成名额，旧词再多也照样学新词；复习、再学、新词、抽查均匀混在一起出。
  */
 (function () {
   "use strict";
@@ -265,7 +266,9 @@
       q.forEach((id) => { kind[id] = st(id) ? (st(id).ph === "prob" ? "learn" : "review") : "new"; });
       return { queue: q, kind };
     }
-    const learn = ids.filter((id) => { const c = st(id); return c && c.ph === "prob" && c.due <= end; }).sort((a, b) => st(a).due - st(b).due);
+    // 考察期的词按到期时刻算（不是“今天之内”）：当天答错的要过 3 小时才回来，不会下一轮就又占满名额
+    const now = Date.now();
+    const learn = ids.filter((id) => { const c = st(id); return c && c.ph === "prob" && c.due <= now; }).sort((a, b) => st(a).due - st(b).due);
     const due = ids.filter((id) => { const c = st(id); return c && c.ph === "rev" && c.due <= end; }).sort((a, b) => examRecall(a) - examRecall(b));
     let fresh = ids.filter((id) => !st(id));
     if (o.order === "random") fresh = App.shuffle(fresh);
@@ -282,17 +285,38 @@
     }
     const reviewedToday = (c) => c.seen && c.seen >= sod();
     const spotPool = ids.filter((id) => { const c = st(id); return c && c.known && c.due > end && !reviewedToday(c); });
-    const spots = App.sample(spotPool, Math.min(Math.max(0, SPOT_PER_DAY - L.spot), spotPool.length, Math.max(2, Math.round(size / 6))));
-    const q = [];
-    const push = (arr, k) => arr.forEach((id) => { if (q.length < size && !kind[id]) { q.push(id); kind[id] = k; } });
-    push(learn, "learn");
-    push(o.order === "random" ? App.shuffle(due) : due, "review");
-    const room = size - q.length;
-    const spotTake = spots.slice(0, Math.min(spots.length, Math.max(1, Math.floor(room / 4))));
-    const tail = [];
-    fresh.forEach((id) => { if (q.length + tail.length + spotTake.length < size) { tail.push(id); kind[id] = "new"; } });
-    spotTake.forEach((id, j) => { kind[id] = "spot"; tail.splice(Math.round(((j + 1) * tail.length) / (spotTake.length + 1)) + j, 0, id); });
-    return { queue: q.concat(tail), kind };
+    const spots = App.sample(spotPool, Math.min(Math.max(0, SPOT_PER_DAY - L.spot), spotPool.length));
+    const dueList = o.order === "random" ? App.shuffle(due) : due;
+
+    /* 每一轮的名额：
+     * - 新词保底：只要还有没学的词，就留出三到五成给新词（没学的越多、积压越少，比例越高）。
+     *   不会的词再多，也不会一直卡在旧词里；没轮到的旧词仍然到期，按紧急程度排进后面几轮。
+     * - 旧词里，答错过的（考察期）和到期复习按各自数量的比例分，各自先取最急的。
+     * - 抽查已学会的词约占一成。旧词不够就用新词补满，新词不够就用旧词补满。 */
+    const backlog = learn.length + dueList.length;
+    const nSpot = Math.min(spots.length, backlog || fresh.length ? Math.max(1, Math.round(size * 0.1)) : size);
+    const room = Math.max(0, size - nSpot);
+    let nNew = 0;
+    if (fresh.length) {
+      const share = backlog ? Math.min(0.5, Math.max(0.3, fresh.length / (fresh.length + backlog))) : 1;
+      nNew = Math.min(fresh.length, Math.max(1, Math.round(room * share)));
+    }
+    const nOld = Math.min(backlog, room - nNew);
+    nNew = Math.min(fresh.length, room - nOld);
+    let nLearn = Math.min(learn.length, Math.round((nOld * learn.length) / Math.max(1, backlog)));
+    const nDue = Math.min(dueList.length, nOld - nLearn);
+    nLearn = Math.min(learn.length, nOld - nDue);
+
+    // 各类均匀分散到整轮里（不是先复习、后新词）：每类按自己的数量等距排开，再加一点随机抖动
+    const groups = [[learn.slice(0, nLearn), "learn"], [dueList.slice(0, nDue), "review"], [fresh.slice(0, nNew), "new"], [spots.slice(0, nSpot), "spot"]];
+    const slots = [];
+    groups.forEach(([arr, k], gi) => arr.forEach((id, j) => {
+      if (kind[id]) return;
+      kind[id] = k;
+      slots.push({ id, gi, pos: (j + 0.5 + (Math.random() - 0.5) * 0.6) / arr.length });
+    }));
+    slots.sort((x, y) => x.pos - y.pos || x.gi - y.gi);
+    return { queue: slots.map((x) => x.id), kind };
   };
   // 本轮没有别的卡可以隔开时，找一个已学会的词当“隔板”（顺便抽查）
   App.srs.filler = (ids, exclude) => {
